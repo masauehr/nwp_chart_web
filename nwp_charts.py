@@ -507,8 +507,8 @@ def chart_surf(ax, V, F, ctx):
         ctx["title"] = "PseaSURF,WindSURF"
     lines(ax, V, P, np.arange(900, 1060, 4), major=list(range(900, 1060, 20)),
           fmt="%d", fs=8)
-    extrema(ax, V, P, "H", 13, color="#1030c0")
-    extrema(ax, V, P, "L", 13, color="#c01010")
+    extrema(ax, V, P, "H", 13, color="#1030c0", fs=15)
+    extrema(ax, V, P, "L", 13, color="#c01010", fs=15)
     barbs(ax, V, F["u10"], F["v10"], "red")
     if boxes:
         legend_box(ax, boxes, labels)
@@ -531,8 +531,8 @@ def chart_tenki(ax, V, F, ctx):
         ax.contour(*V.xy(ax), V.fine(s), levels=[-3, 0], colors=RD, linewidths=0.7,
                    linestyles="--", zorder=3)
     lines(ax, V, F["msl"], np.arange(900, 1060, 4), major=list(range(900, 1060, 20)), fmt="%d", fs=8)
-    extrema(ax, V, F["msl"], "H", 13, color="#1030c0")
-    extrema(ax, V, F["msl"], "L", 13, color="#c01010")
+    extrema(ax, V, F["msl"], "H", 13, color="#1030c0", fs=15)
+    extrema(ax, V, F["msl"], "L", 13, color="#c01010", fs=15)
     barbs(ax, V, F["u10"], F["v10"], "red")
     ctx["title"] = "TENKI,PseaSURF,SSI(700-850),WindSURF"
     legend_box(ax, [("#ffffff", None, None), ("#fff3b0", None, None), ("#d9d9d9", None, None),
@@ -692,11 +692,11 @@ def chart_flux950(ax, V, F, ctx):
 
 
 def chart_t500(ax, V, F, ctx):
-    _chart_tdep(ax, V, F, ctx, 500)
+    _chart_tdep(ax, V, F, ctx, 500, tstep=3, fs=12)
 
 
 def chart_t300(ax, V, F, ctx):
-    _chart_tdep(ax, V, F, ctx, 300)
+    _chart_tdep(ax, V, F, ctx, 300, tstep=3, fs=12)
 
 
 def chart_t700(ax, V, F, ctx):
@@ -730,7 +730,8 @@ def chart_ept850(ax, V, F, ctx):
                linestyles="--", zorder=3)
     e = ept(F)
     lines(ax, V, e, np.arange(240, 390, 3), color="#9b30d9", lw=1.0, lw_major=2.0,
-          major=list(range(240, 390, 9)), label_levels=list(range(240, 390, 9)), fmt="%d", fs=8)
+          major=list(range(240, 390, 9)), label_levels=list(range(240, 390, 9)), fmt="%d", fs=12,
+          zone_labels=True, label_lons=T_LABEL_LONS)
     barbs(ax, V, d["u"], d["v"], "red")
     ctx["title"] = "Wind850,SSI(500-850),EPT"
     legend_box(ax, [("white", "OO", RD), ("white", "oo", RD), ("white", None, None), ("white", None, None)],
