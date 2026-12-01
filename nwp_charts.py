@@ -506,7 +506,7 @@ def chart_surf(ax, V, F, ctx):
     else:
         ctx["title"] = "PseaSURF,WindSURF"
     lines(ax, V, P, np.arange(900, 1060, 4), major=list(range(900, 1060, 20)),
-          fmt="%d", fs=8)
+          fmt="%d", fs=12)
     extrema(ax, V, P, "H", 13, color="#1030c0", fs=15)
     extrema(ax, V, P, "L", 13, color="#c01010", fs=15)
     barbs(ax, V, F["u10"], F["v10"], "red")
@@ -530,7 +530,7 @@ def chart_tenki(ax, V, F, ctx):
         hatch(ax, V, s, [-100, 0], ["oo"], RD)
         ax.contour(*V.xy(ax), V.fine(s), levels=[-3, 0], colors=RD, linewidths=0.7,
                    linestyles="--", zorder=3)
-    lines(ax, V, F["msl"], np.arange(900, 1060, 4), major=list(range(900, 1060, 20)), fmt="%d", fs=8)
+    lines(ax, V, F["msl"], np.arange(900, 1060, 4), major=list(range(900, 1060, 20)), fmt="%d", fs=12)
     extrema(ax, V, F["msl"], "H", 13, color="#1030c0", fs=15)
     extrema(ax, V, F["msl"], "L", 13, color="#c01010", fs=15)
     barbs(ax, V, F["u10"], F["v10"], "red")
