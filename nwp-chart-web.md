@@ -58,7 +58,7 @@ python make_charts.py ?                     # ヘルプ
 | **ECMWF** | **00 / 12 / 18**（1日3回） | 公開サイト（GitHub Actions） | 配信は 00/06/12/18 の4回だが、**06Z は取らない**。**18Z も取る**のが GFS・AIFS との違い。00/12Z は144時間先まで配信されるが72時間までを作り、**18Z は90時間先までしか配信されない**（72時間までは作れる） |
 | **GFS** | **00 / 12**（1日2回） | 同上 | 06/18Z は取らない（公開容量1GBの都合） |
 | **AIFS** | **00 / 12**（1日2回） | 同上 | 配信は6時間刻みで4回/日だが、公開は 00/12Z のみ（容量の都合） |
-| MSM（ローカル専用） | 00 / 12 / **18** | Mac の launchd（1時間おき・雛形あり、登録はユーザー） | 00/12Zは78h・18Zは39hまで。03/06/09/15/21Zは手動（過去分取得）。2026-11-27追加 |
+| MSM（ローカル専用） | 00 / 12 / **18** | Mac の launchd（1時間おき・登録済み 2026-12-01） | 00/12Zは78h・18Zは39hまで。03/06/09/15/21Zは手動（過去分取得）。2026-11-27追加 |
 | GSM（ローカル専用） | 00 / 12 / **18** | Mac の launchd（1時間おき） | 06Z は手動（`--init-hours 0 6 12 18`）。過去分は「過去分取得」ボタン |
 | JRA-55（ローカル専用） | 自動取得なし | 画面の「過去分取得」 | 再解析なので「最新」は無い |
 
@@ -176,7 +176,7 @@ GitHub Pages の配信元は **gh-pages ブランチ**（画像と画面ファ�
 - **取得**: RISH からファイル全体（`Z__C_RJTD_{初期値}0000_MSM_GPV_Rjp_{L-pall|Lsurf}_FH{開始}-{終了}_grib2.bin`）。区間は一定でない（pall: 00-15/18-33/36-39/42-51/54-78、surf: 00-15/16-33/34-39/40-51/52-78）。1初期値で 00/12Z は約572MB、18Z は約292MB。`data/msm/` に**残す**（複数FTで共有）。
 - **格子の違い**: 等圧面は 0.25°×0.2°（253×241）、地上は 0.125°×0.1°（505×481）。点は整列（ちょうど2倍）なので、**等圧面を地上の格子へ線形補間でそろえて**から作図する（`msm_source._finish`）。新しい情報は増えない（地上の降水・風・気圧は元の細かさのまま）。
 - **作る図**: 地域は**日本域 `japan3`・南西域 `okinawa3` のみ**（`japan`/`okinawa`/`asia` は `exclude`。データ範囲が日本域だけのため）。FT間隔は3時間。図種は jet300・z500・t500・t700・t850・t925・ept850・flux950（950hPaあり）・tenki・surf の10種（jet100/jet200/t300 はアジア域のみなので作らない）。南西域は下端（22.4°N以南）が白く欠ける。
-- **自動取得（launchd）**: 00/12/**18**UTC を自動取得・作図。雛形 `launchd/com.masahiro.nwp_chart_web_msm.plist`（**登録はユーザーが行う**: `cp launchd/com.masahiro.nwp_chart_web_msm.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.masahiro.nwp_chart_web_msm.plist`）。1時間おきに `update_latest.py --models msm --init-hours 0 12 18 --keep-days 3 --jobs 4 --dl-jobs 6` を実行。18UTC は39hまでなので、`update_latest`／`msm_source.find_latest_complete` は**初期値ごとに FT 上限を丸める**（`nwp_data.max_step`）。03/06/09/15/21UTC は手動（画面の「過去分取得」）。
+- **自動取得（launchd）**: 00/12/**18**UTC を自動取得・作図。雛形 `launchd/com.masahiro.nwp_chart_web_msm.plist`（**2026-12-01 登録済み**。再登録は `cp launchd/com.masahiro.nwp_chart_web_msm.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.masahiro.nwp_chart_web_msm.plist`）。1時間おきに `update_latest.py --models msm --init-hours 0 12 18 --keep-days 3 --jobs 4 --dl-jobs 6` を実行。18UTC は39hまでなので、`update_latest`／`msm_source.find_latest_complete` は**初期値ごとに FT 上限を丸める**（`nwp_data.max_step`）。03/06/09/15/21UTC は手動（画面の「過去分取得」）。
 - **所要・容量（実測 2026-11-27）**: 18Z（FT0〜39h・14コマ・280枚）で作図まで約4分37秒（取得 292MB・PNG 49MB）。00/12Z（27コマ・540枚）は約9〜10分・PNG 約95MB の見込み。3日保持で GRIB2 約4.3GB・PNG 約0.9GB。`disk_guard` の上限は `msm_gb`=6GB・`output_gb`=4→6GB に引き上げた（警告のみ）。
 - **過去分**: 画面の「過去分取得」でモデル=JMA MSM（時刻は3時間毎・予報時間 24/48/78h。00/12UTC以外は配信が39hまでなので24/39h）。`past_msm.py`（`fetch`/`list`/`delete`）。取得分は `output/msm/<初期値>/.keep` で自動削除から除外。
 - **断面図・エマグラム（自由選択）は MSM 非対応**（対象は ECMWF/GFS/AIFS/GSM）。
@@ -202,7 +202,7 @@ GitHub Pages の配信元は **gh-pages ブランチ**（画像と画面ファ�
 ## 取得時刻の実測（check_availability.py、2026-11-05）
 GitHub Actions の取得時刻（cron）を推測でなく実測で決めるため、**各初期値が「いつ揃うか」を記録**する。
 - `check_availability.py`: ECMWF・GFS・AIFS の直近の初期値について、FT0・24・48・72h の配信を HEAD 要求だけで確認（データは取らない。1回約2分）し、**最初に確認できた時刻**を `logs/availability.csv` に追記する。初回に揃い済みのものは基準として覚えるだけで記録しない。
-- 定期実行は launchd（`launchd/com.masahiro.nwp_chart_web_availability.plist`、10分おき）。**登録はユーザーが行う**: `cp launchd/com.masahiro.nwp_chart_web_availability.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.masahiro.nwp_chart_web_availability.plist`（止める: `launchctl bootout gui/$(id -u)/com.masahiro.nwp_chart_web_availability`）。
+- 定期実行は launchd（`launchd/com.masahiro.nwp_chart_web_availability.plist`、10分おき）。**2026-12-01 登録済み**。再登録は `cp launchd/com.masahiro.nwp_chart_web_availability.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.masahiro.nwp_chart_web_availability.plist`（止める: `launchctl bootout gui/$(id -u)/com.masahiro.nwp_chart_web_availability`）。
 - 集計: `python check_availability.py --report`（初期値ごとの揃った時刻、モデル×初期時刻の経過時間の中央値・最大）。
 - 注意: Mac がスリープ中は確認できない（復帰後の時刻が記録され、遅れが大きく出る。csv の「検出間隔[分]」が大きい行は精度が低い）。数日分たまったら、cron を実測に合わせて決める（案: 揃う時刻の直後に1〜2回＋保険）。
 
@@ -406,3 +406,4 @@ tenkizu_web（天気図・断面図・エマグラムのビューア）で作っ
 - **2026-11-27 画面の説明文を更新**: 「ローカルの GSM・MSM（00/12/18Z）と JRA-55 は公開されません」（通常版・画用紙版の `index.html`）。
 - **2026-11-27 特定の初期値を「保存」できるようにした**: 初期値の選択の右の「保存」ボタン（★表示・解除は2回押し）と `keep_init.py`（pin/unpin/list）、`/api/keep`。過去分取得と同じ `.keep` 目印で、3日整理（update_latest・sync_public）から除外する。
 - **2026-12-01 925hPaの気温を3℃おきに・気温ラベルを経度帯ごとに各値1個へ**: ①925hPa の気温等値線を2℃→3℃（850hPaと同じ）。②気温ラベルが多すぎたため、`_chart_tdep`（300/500/850/925hPa）と700hPa の気温ラベルを、**東経120〜130度（東シナ海付近）と東経150度以東**だけに限定（`nwp_charts.T_LABEL_LONS`）。各帯で**同じ温度のラベルは1個だけ**（帯の中で地図に見える最長の線の中ほど・`_band_labels`）。線は全域に従来どおり描く。この図では東シナ海の重点域ラベル（`zone_labels`）は使わない。経度だけで絞るので、東経120〜130度の高緯度（中国東北部の上空）にもラベルが出る（緯度の上限は未設定）。**この日以降に作る画像から**（作成済みの画像は再作図まで変わらない）。
+- **2026-12-01 MSMの自動取得をlaunchdに登録**: 雛形 `launchd/com.masahiro.nwp_chart_web_msm.plist` が未登録で自動取得が動いていなかったため、`~/Library/LaunchAgents` へコピーして `launchctl load` した（1時間おき・00/12/18UTC・3日保持）。手動起動で 2026-11-30 18UTC の取得・作図（280枚・終了コード0）と、3日より古い初期値・GRIB2の自動削除を確認。
