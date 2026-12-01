@@ -89,3 +89,29 @@ def test_region_config_broken_file_is_ignored(tmp_path):
     p = tmp_path / "bad.json"
     p.write_text("{ not json", encoding="utf-8")
     assert nwp_charts.load_region_config(p) == []
+
+
+def test_band_labels_one_per_level_per_band():
+    """気温ラベルは経度帯ごとに同じ値を1個だけ付ける（_band_labels）。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    import nwp_charts
+    lon, lat = np.meshgrid(np.linspace(100, 180, 161), np.linspace(10, 60, 101))
+
+    class V:
+        flon, flat = lon, lat
+        def xy(self, ax):
+            return lon, lat
+    fig, ax = plt.subplots()
+    ax.set_xlim(100, 180)
+    ax.set_ylim(10, 60)
+    z = lat * 0.5 + 0 * lon          # 東西に延びる線（値 10〜25）
+    nwp_charts._band_labels(ax, V(), z, [15, 20], [(120, 130), (150, 180)], "%d", 8, "red")
+    texts = sorted(t.get_text() for t in ax.texts)
+    assert texts == ["15", "15", "20", "20"]    # 2つの帯 × 2つの値で各1個
+    for t in ax.texts:
+        x = t.get_position()[0]
+        assert 120 <= x <= 130 or 150 <= x <= 180
+    plt.close(fig)

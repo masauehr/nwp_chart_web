@@ -306,8 +306,9 @@ def ept(F, lv=850):
 
 # ---------------------------------------------------------------- 描画部品
 def lines(ax, V, a, levels, major=None, color="k", lw=0.8, lw_major=1.8, ls="-",
-          label_levels=None, fmt="%d", fs=8, zone_labels=False):
+          label_levels=None, fmt="%d", fs=8, zone_labels=False, label_lons=None):
     """細線＋太線(major)の等値線。label_levels の線にはラベルを付ける。
+    label_lons=[(東経の小,大),...] を指定すると、ラベルはその経度帯の中だけに付ける（線は全域に描く）。
     zone_labels=True なら、地域の label_zones（LABEL_ZONES）の中を通る線に必ずラベルを1つ付ける。"""
     lv = np.array(levels, dtype=float)
     z = V.fine(a)
@@ -323,13 +324,53 @@ def lines(ax, V, a, levels, major=None, color="k", lw=0.8, lw_major=1.8, ls="-",
     ll = label_levels if label_levels is not None else major
     if ll:
         ll = [x for x in ll if np.nanmin(z) <= x <= np.nanmax(z)]
-        if ll:
+        if ll and label_lons:
+            # 経度帯ごとに、同じ値の等値線へラベルを1つだけ付ける（帯の中の最長の線の中ほど）
+            _band_labels(ax, V, z, ll, label_lons, fmt, fs, color)
+        elif ll:
             try:
                 ax.clabel(cs, levels=ll, fmt=fmt, fontsize=fs, inline=True, inline_spacing=2)
             except Exception:
                 pass
             if zone_labels and V.zones:
                 _zone_labels(ax, V, cs, ll, fmt, fs, color)
+
+
+def _band_labels(ax, V, z, label_levels, bands, fmt, fs, color):
+    """経度帯（bands）ごとに、各値の等値線へラベルを1つだけ置く。
+    帯の中で地図に見えている最長の線を選び、その中ほどへ線の向きに回転した文字を白背景で置く。"""
+    x0, x1 = sorted(ax.get_xlim())
+    y0, y1 = sorted(ax.get_ylim())
+    mx, my = (x1 - x0) * 0.03, (y1 - y0) * 0.03   # 地図の縁ぎりぎりは避ける
+    for a0, a1 in bands:
+        keep = (V.flon >= a0) & (V.flon <= a1)
+        zb = np.ma.masked_where(~keep, z)
+        if zb.count() == 0:
+            continue
+        cs = ax.contour(*V.xy(ax), zb, levels=list(label_levels), linewidths=0, colors="none")
+        for lvl, segs in zip(cs.levels, cs.allsegs):
+            best = None
+            for seg in segs:
+                ok = ((seg[:, 0] > x0 + mx) & (seg[:, 0] < x1 - mx) &
+                      (seg[:, 1] > y0 + my) & (seg[:, 1] < y1 - my))
+                run = []
+                for i, f in enumerate(list(ok) + [False]):   # 地図の中に連続して見える区間
+                    if f:
+                        run.append(i)
+                    elif run:
+                        if len(run) >= 8 and (best is None or len(run) > best[0]):
+                            best = (len(run), run[len(run) // 2], seg)
+                        run = []
+            if best is None:
+                continue
+            seg, i = best[2], best[1]
+            j0, j1 = max(i - 2, 0), min(i + 2, len(seg) - 1)
+            d0, d1 = ax.transData.transform(seg[j0]), ax.transData.transform(seg[j1])
+            ang = float(np.degrees(np.arctan2(d1[1] - d0[1], d1[0] - d0[0])))
+            ang = (ang + 90) % 180 - 90
+            ax.text(seg[i][0], seg[i][1], fmt % lvl, fontsize=fs, color=color,
+                    rotation=ang, rotation_mode="anchor", ha="center", va="center", zorder=5,
+                    bbox=dict(boxstyle="square,pad=0.1", fc="white", ec="none"))
 
 
 def _zone_labels(ax, V, cs, label_levels, fmt, fs, color):
@@ -570,6 +611,10 @@ def chart_jet100(ax, V, F, ctx):
     legend_box(ax, [(c, None, None) for c in cols], [str(x) for x in lv] + [""])
 
 
+# 気温ラベルを付ける経度帯（東シナ海付近と、東経150度より東）
+T_LABEL_LONS = [(120.0, 130.0), (150.0, 360.0)]
+
+
 def _chart_tdep(ax, V, F, ctx, lv, tstep=3, fs=8):
     """850/925hPa: 気温・湿数・風。tstep: 気温の等値線の間隔[℃]、fs: 気温ラベルの文字サイズ"""
     d = F["p"][lv]
@@ -582,7 +627,8 @@ def _chart_tdep(ax, V, F, ctx, lv, tstep=3, fs=8):
                linestyles="--", zorder=3)
     tl = list(range(-60, 46, tstep))
     lines(ax, V, d["t"], tl, major=None, color="red", lw=1.1,
-          ls="--", label_levels=tl, fmt="%d", fs=fs, zone_labels=True)
+          ls="--", label_levels=tl, fmt="%d", fs=fs, zone_labels=True,
+          label_lons=T_LABEL_LONS)
     barbs(ax, V, d["u"], d["v"], "red")
     ctx["title"] = f"TTD{lv},T{lv},Wind{lv}"
     legend_box(ax, [("white", "\\\\\\\\\\\\", BL), ("white", "\\\\\\\\", BL),
@@ -595,7 +641,7 @@ def chart_t850(ax, V, F, ctx):
 
 
 def chart_t925(ax, V, F, ctx):
-    _chart_tdep(ax, V, F, ctx, 925, tstep=2, fs=12)
+    _chart_tdep(ax, V, F, ctx, 925, tstep=3, fs=12)
 
 
 def mixing_q(t_c, rh, p_hpa):
@@ -664,7 +710,8 @@ def chart_t700(ax, V, F, ctx):
     fill(ax, V, ttd, TL, TC)
     hatch(ax, V, d["w"], [-1000, -70, -30, -10], ["OO", "oo", ".."], RD)
     lines(ax, V, d["t"], np.arange(-40, 30, 2), color="red", lw=1.1,
-          label_levels=list(range(-30, 30, 2)), fmt="%d", fs=8, zone_labels=True)
+          label_levels=list(range(-30, 30, 2)), fmt="%d", fs=8, zone_labels=True,
+          label_lons=T_LABEL_LONS)
     barbs(ax, V, d["u"], d["v"], "red")
     ctx["title"] = "TTD700,OMG,T700,Wind700"
     legend_box(ax, [("white", "OO", RD), ("white", "oo", RD), ("white", "..", RD)],
