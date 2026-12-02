@@ -573,7 +573,7 @@ def _chart_jet(ax, V, F, ctx, plev):
     cols = ["#fffbd0", "#fff6a0", "#fff070", "#ffe940", "#ffdd1a", "#ffd000", "#ffc400", "#ffb800"]
     fill(ax, V, spd, lv, cols)
     lines(ax, V, d["t"], np.arange(-90, 0, 3), color="red", lw=0.9, label_levels=list(range(-90, 0, 9)),
-          fmt="%d", fs=8)
+          fmt="%d", fs=12 if plev == 300 else 8)   # 300hPaの気温ラベルは850hPa気温と同じ大きさ
     g0, g1 = _JET[plev]["gh"]
     lines(ax, V, d["gh"], np.arange(g0, g1, 120), major=list(range(g0, g1, 600)),
           fmt="%d", fs=8)
@@ -709,8 +709,8 @@ def chart_t700(ax, V, F, ctx):
     TL = [-0.1, 1, 3, 15, 25, 35, 200]
     fill(ax, V, ttd, TL, TC)
     hatch(ax, V, d["w"], [-1000, -70, -30, -10], ["OO", "oo", ".."], RD)
-    lines(ax, V, d["t"], np.arange(-40, 30, 2), color="red", lw=1.1,
-          label_levels=list(range(-30, 30, 2)), fmt="%d", fs=8, zone_labels=True,
+    lines(ax, V, d["t"], np.arange(-39, 31, 3), color="red", lw=1.1,
+          label_levels=list(range(-30, 31, 3)), fmt="%d", fs=12, zone_labels=True,
           label_lons=T_LABEL_LONS)
     barbs(ax, V, d["u"], d["v"], "red")
     ctx["title"] = "TTD700,OMG,T700,Wind700"
