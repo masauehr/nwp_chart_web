@@ -23,7 +23,6 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from types import SimpleNamespace
 
 import make_charts
 import nwp_data
@@ -74,7 +73,7 @@ def main():
         return 0
     tip = None
     for k in range(4):  # スリープ復帰直後はネットワークが未接続のことがあるため、20秒おきに最大4回試す
-        tip = publish.fetch_tip(a.remote, a.branch)
+        tip = publish.remote_tip(a.remote, a.branch)       # 先頭コミットの問い合わせだけ（取得しない＝ディスクに書かない）
         if tip is not None:
             break
         if k < 3:
@@ -88,8 +87,7 @@ def main():
         if a.keep_days > 0 and prune(a.keep_days):
             make_charts.write_manifest()          # 古い初期値を消したら一覧も更新
         return 0
-    for m in MODELS:
-        publish.pull(SimpleNamespace(remote=a.remote, branch=a.branch, model=m))
+    publish.pull_many(a.remote, a.branch, MODELS)    # 取得・作業コピーは1回だけ
     if a.keep_days > 0:
         prune(a.keep_days)
     make_charts.write_manifest()
