@@ -118,5 +118,5 @@ web/ (相対パス) ← server.py(ローカル) / 静的ホスト(公開)
 - **原因**: 公開ブランチ（gh-pages）は履歴を持たない単独コミットで反映するので、`git fetch --depth 1` は更新のたびにサイト全体（約1GB）を取り直す。取り込みはモデルごとにサイト全体の作業コピー（worktree）を作っていた。さらに `--depth 1` の取得のたびに、`.git/shallow`（203件）と `origin/gh-pages` の reflog（204件）に過去の先頭コミットが溜まり、gc が「必要」と見なして古い公開スナップショット（各約1GB）を保持し続けていた。
 - **対策（コード）**: ①変更の確認を `git ls-remote`（`publish.remote_tip`）にして、取得しない。②取り込みは `publish.pull_many` で取得・作業コピーを1回にまとめる（ECMWF・GFS・AIFS）。
 - **対策（整理）**: `.git/shallow` を公開ブランチの先頭1件だけにし、`origin/gh-pages` の reflog を消してから `git gc --prune=now`（`.git` 約20GB→約0.9GB。元の shallow は退避済み）。
-- **再発**: 取得のたびに shallow と reflog に先頭コミットが溜まるので、数週間で再び膨らむ（約3GB/週）。同じ整理（shallow を先頭1件に・reflog 削除・gc）を定期的に行う必要がある。取得方式を一時クローンに変える案は未実施。
+- **恒久策（同日）**: 取り込みを**一時クローン方式**に変えた（`publish.clone_tip`＝一時ディレクトリへ `git clone --depth 1`・取り込んだら捨てる）。作業中の `.git` を使わないので shallow・reflog・古いスナップショットが溜まらない（実機で `.git` 不変・shallow 1行を確認）。書き込み量そのものは更新のたびに約1〜2GBで変わらない。ローカルの `publish.py --custom` だけは従来の `fetch_tip` なので、まれに `shallow` の整理が要る。
 
