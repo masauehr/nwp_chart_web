@@ -27,7 +27,8 @@ TH_DATA_DIR = ROOT / "data" / "th"
 OUTPUT_DIR = ROOT / "output"
 KT = 1.94384
 
-ELEMENTS = {"dd": "湿数（色）", "omega": "上昇流ω（青線）", "ept": "相当温位（赤線）", "t": "気温（灰線・0℃太線）", "wind": "風矢羽"}
+ELEMENTS = {"dd": "湿数（色）", "omega": "上昇流ω（青線）", "theta": "温位（黒線）", "ept": "相当温位（赤線）",
+            "t": "気温（灰線・0℃太線）", "wind": "風矢羽"}
 PTOPS = (200, 250, 300, 400, 500, 600, 700)   # 表示する高度の上端[hPa]（水蒸気は300hPa以下だけ描く）
 
 DEFAULT_CONFIG = {
@@ -150,12 +151,13 @@ def _grid(fts, profs, ptop, dt=1.0, nz=60):
     for i, p in enumerate(lv):
         if p >= 300:
             A["ept"][i] = _ept(p, t[i], td[i])
-    for k in ("t", "dd", "ept", "w", "u", "v"):
+    A["theta"] = (t + 273.15) * (1000.0 / lv[:, None]) ** 0.2857                                # 温位 [K]（全層）
+    for k in ("t", "dd", "ept", "theta", "w", "u", "v"):
         A[k] = np.where(below, np.nan, A[k])
     tt = np.arange(fts[0], fts[-1] + 0.01, dt) if len(fts) > 1 else fts
     lf = np.exp(np.linspace(np.log(lv.max()), np.log(lv.min()), nz))
     G = {}
-    for k in ("dd", "ept", "t", "w"):
+    for k in ("dd", "ept", "theta", "t", "w"):
         T = np.full((len(lv), len(tt)), np.nan)                        # まず時間方向（層ごと。NaN は除いて補間）
         for i in range(len(lv)):
             ok = np.isfinite(A[k][i])
@@ -205,6 +207,10 @@ def render_timeheight(fts, profs, init, point, outpath, model="", ptop=300, elem
         ax.clabel(c, c.levels[::2], fmt="%d", fontsize=6, inline=True)
         if np.nanmin(tc) < 0 < np.nanmax(tc):
             ax.contour(X, Y, tc, levels=[0], colors="#3a3a3a", linewidths=1.8, zorder=2)
+    if "theta" in els:
+        th_ = np.ma.masked_invalid(G["theta"])
+        c = ax.contour(X, Y, th_, levels=np.arange(252, 450, 3), colors="k", linewidths=1.2, zorder=3)
+        ax.clabel(c, c.levels[1::2], fmt="%d", fontsize=7, inline=True)
     if "ept" in els:
         ep = np.ma.masked_invalid(G["ept"])
         if ep.count():
@@ -241,6 +247,8 @@ def render_timeheight(fts, profs, init, point, outpath, model="", ptop=300, elem
         legend.append("色: 湿数 T−Td (℃)\n  緑=湿潤(≦3℃) 黄〜橙=乾燥\n  緑太線: 3℃")
     if "omega" in els:
         legend.append("青線: 上昇流 ω (hPa/h)\n  （負=上昇）")
+    if "theta" in els:
+        legend.append("黒線: 温位 (K)")
     if "ept" in els:
         legend.append("赤線: 相当温位 (K)")
     if "t" in els:
