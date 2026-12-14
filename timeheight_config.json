@@ -6,5 +6,5 @@
     {"id": "tokyo", "label": "東京", "lat": 35.69, "lon": 139.69}
   ],
   "ptop": 300,
-  "elements": ["dd", "omega", "wind"]
+  "elements": ["dd", "omega", "ept", "wind"]
 }

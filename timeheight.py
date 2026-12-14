@@ -38,7 +38,7 @@ DEFAULT_CONFIG = {
         {"id": "tokyo", "label": "東京", "lat": 35.69, "lon": 139.69},
     ],
     "ptop": 300,
-    "elements": ["dd", "omega", "wind"],
+    "elements": ["dd", "omega", "ept", "wind"],
 }
 FONT = ["Hiragino Sans", "Noto Sans CJK JP", "Arial Unicode MS", "DejaVu Sans"]
 
@@ -178,6 +178,13 @@ def _grid(fts, profs, ptop, dt=1.0, nz=60):
     return G
 
 
+def _halo(cs, w=1.6):
+    """等値線に白い縁取りを付ける（濃い色塗りの上でも線が埋もれないように）。"""
+    import matplotlib.patheffects as pe
+    for col in cs.collections if hasattr(cs, "collections") else [cs]:
+        col.set_path_effects([pe.Stroke(linewidth=col.get_linewidth()[0] + w * 0.5, foreground="white", alpha=0.85), pe.Normal()])
+
+
 def render_timeheight(fts, profs, init, point, outpath, model="", ptop=300, elements=None, quantize=True):
     """時間高度断面図を1枚描いて outpath へ保存する。point は {"label","lat","lon"}。"""
     import matplotlib
@@ -214,13 +221,16 @@ def render_timeheight(fts, profs, init, point, outpath, model="", ptop=300, elem
     if "ept" in els:
         ep = np.ma.masked_invalid(G["ept"])
         if ep.count():
-            c = ax.contour(X, Y, ep, levels=np.arange(252, 450, 3), colors="r", linewidths=0.9, zorder=3)
-            ax.clabel(c, c.levels[1::2], fmt="%d", fontsize=7, inline=True)
+            c = ax.contour(X, Y, ep, levels=np.arange(252, 450, 6), colors="#d00000", linewidths=1.0, zorder=3)   # 6Kおき（3Kだと鉛直に詰まって見にくい）
+            _halo(c)
+            ax.clabel(c, fmt="%d", fontsize=7, inline=True)
     if "omega" in els:
         om = np.ma.masked_invalid(G["w"])
-        lv_up = [v for v in (-60, -40, -20, -10, -5) if np.nanmin(om) < v]
+        lv_up = [v for v in (-40, -20, -10, -5) if np.nanmin(om) < v]
         if lv_up:
-            c = ax.contour(X, Y, om, levels=lv_up, colors="#1f4fd8", linewidths=1.2, zorder=4, negative_linestyles="solid")
+            c = ax.contour(X, Y, om, levels=lv_up, colors="#1f4fd8", zorder=4, negative_linestyles="solid",
+                           linewidths=[0.7 if v == -5 else 1.6 for v in lv_up])               # 弱い上昇流（−5）は細線
+            _halo(c)
             ax.clabel(c, fmt="%d", fontsize=7, inline=True)
     if "wind" in els:
         step = max(1, int(round(6 / (fts[1] - fts[0])))) if len(fts) > 1 else 1               # 6時間おきの時刻に矢羽
