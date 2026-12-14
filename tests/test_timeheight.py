@@ -84,3 +84,16 @@ def test_english_fallback_without_cjk_font(tmp_path, monkeypatch):
     out = tmp_path / "en.png"
     th.render_timeheight(fts, profs, datetime(2026, 1, 1), pt, str(out), model="GFS", ptop=300, elements=list(th.ELEMENTS))
     assert out.stat().st_size > 5000
+
+
+def test_grid_handles_steps_with_different_levels(tmp_path):
+    """GSM のようにステップで気圧面の数が違っても描ける（全ステップの層を合わせ、無い層は時間方向に補間）。"""
+    cfg = {"points": [{"id": "naha", "label": "那覇", "lat": 26.2, "lon": 127.7}]}
+    for ft in (0, 3, 6):
+        F = _F()
+        if ft == 3:
+            F["p"][950] = {k: v.copy() for k, v in F["p"][925].items()}
+        th.save_profiles("gsm", "2026010100", ft, F, cfg, data_dir=tmp_path)
+    fts, profs = th.load_profiles("gsm", "2026010100", "naha", tmp_path)
+    G = th._grid(fts, profs, 300)
+    assert G["lv"][0] == 950 and G["u"].shape == (len(G["lv"]), 3) and np.isfinite(G["dd"]).any()

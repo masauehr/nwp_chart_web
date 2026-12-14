@@ -144,12 +144,14 @@ def _grid(fts, profs, ptop, dt=1.0, nz=60):
     地面より下・300hPaより上の水蒸気（湿数・相当温位）は NaN。"""
     from xsection import _dewpoint, _ept
     fts = np.asarray(fts, dtype=float)
-    lv = np.array(profs[0]["levels"])
-    keep = lv >= ptop
-    lv = lv[keep]
+    lv = np.array(sorted({l for p in profs for l in p["levels"]}, reverse=True))     # ステップで層の数が違ってもよいように、全ステップの層を合わせる
+    lv = lv[lv >= ptop]
     if len(lv) < 2:
         raise ValueError(f"上端 {ptop}hPa までの気圧面が2層未満です")
-    A = {k: np.array([np.array(p[k])[keep] for p in profs]).T for k in ("t", "r", "u", "v", "w")}   # (層, 時間)
+    def column(p, k):                                   # そのステップに無い層は NaN（時間方向の補間で埋まる）
+        have = dict(zip(p["levels"], p[k]))
+        return [have.get(l, np.nan) for l in lv]
+    A = {k: np.array([column(p, k) for p in profs]).T for k in ("t", "r", "u", "v", "w")}   # (層, 時間)
     sp = np.array([p["sp"] for p in profs])
     below = lv[:, None] > sp[None, :]
     wet = (lv >= 300)[:, None]                                                                  # 水蒸気が信頼できる層
@@ -214,7 +216,7 @@ def render_timeheight(fts, profs, init, point, outpath, model="", ptop=300, elem
     if "dd" in els:
         # 湿数: 3℃以下が湿潤（緑。濃いほど飽和に近い）。乾燥は黄〜橙。5〜9℃は塗らない
         levels = [0, 1, 2, 3, 5, 9, 15, 100]
-        cols = ["#1b7837", "#5aae61", "#a6dba0", "#e3f3dc", "#ffffff", "#fbe98a", "#e0a000"]
+        cols = ["#1b7837", "#5aae61", "#a6dba0", "#e3f3dc", "#ffffff", "#fdf6cc", "#fae59a"]
         dd = np.ma.masked_invalid(G["dd"])
         cf = ax.contourf(X, Y, np.clip(dd, 0, 99), levels=levels, colors=cols, alpha=0.8, extend="neither", zorder=1)
         cs = ax.contour(X, Y, dd, levels=[3], colors="#14602a", linewidths=1.6, zorder=3)     # 湿潤域の縁

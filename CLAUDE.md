@@ -25,8 +25,9 @@ ECMWF（IFS・AIFS）オープンデータ・NOAA GFS（0.25°）・**気象庁G
 
 ## 特定地点の時間高度断面図（2026-12-14・常時作成）
 - `timeheight.py`（設定・プロファイル抽出・作図・一括作成）。`make_charts._render_ft` が各FTで `save_profiles`（`data/th/<モデル>/<初期値>/fNNN.json`・追加取得なし）、`build()` の最後（全FT後）に `timeheight.build` が `output/<モデル>/<初期値>/th/<地点ID>.png` と `index.json` を作る。`write_manifest` が各初期値に `th`（地点一覧）を載せる。画面は `web/timeheight.html`/`.js`（app.js には触れない）。`publish.py` は初期値ごとコピーするので変更不要。**自動更新の取得量・気圧面（`PLEVELS`）は変えない**（最下層は ECMWF/AIFS 925hPa・GFS 950hPa）。
-- 設定は **git に入れた `timeheight_config.json`**（CI にも効く）。既定は那覇・福岡・東京。**容量が増えすぎたら `points` を那覇のみにして push**。地点IDはファイル名になるので英数字のみ（`load_config` が検証）。不正な設定は既定へ戻す。
+- 設定は **git に入れた `timeheight_config.json`**（CI にも効く）。設定は那覇・福岡・東京・石垣・南大東・大阪・仙台・札幌・鹿児島・広島・愛媛（松山）・名古屋・新潟・金沢の14地点（2026-12-15 に11地点を追加。並びは優先順。公開サイトは約0.92GB→全初期値に揃って約0.93GBの見込み）。コード側の予備の既定（`DEFAULT_CONFIG`）は那覇・福岡・東京。**容量が増えすぎたら `points` を那覇のみにして push**。地点IDはファイル名になるので英数字のみ（`load_config` が検証）。不正な設定は既定へ戻す。
 - 失敗しても天気図の作図結果は変えない（`save_profiles`・`build` は例外を握って出力）。JRA-55 は対象外。古い `data/th/` は `prune_data`（4日）、画像は初期値の整理（`prune` 系の `*/*.png`）で一緒に消える。
+- GSM は全球(main・12層)と日本域(rjp・14層)で気圧面が違うので、プロファイルは常に rjp から取る（`make_charts._render_ft`）。`_grid` はステップで層の数が違っても描ける（2026-12-15 に IndexError で全地点が失敗した）。
 - `th/` は `REGIONS` にないので、`is_built`・manifest の地域走査には影響しない。
 - **文字化け（2026-12-14 に公開サイトで発生）**: CI の Ubuntu には日本語フォントが無く、タイトル・凡例が□になった（天気図は ASCII だけなので気づかなかった）。対策は2つ: `update-model.yml` で `fonts-ipafont-gothic（nwp_xsection_api と同じ）` を入れる／`timeheight.has_cjk()` で日本語フォントが無ければ英語表記へ自動で切り替える（地点名は設定の `label_en`）。**画像に日本語を足すときは両方の表記を用意すること**（`render_timeheight` の `T(ja, en)`）。
 

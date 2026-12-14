@@ -3,7 +3,18 @@
   "points": [
     {"id": "naha", "label": "那覇", "label_en": "Naha", "lat": 26.21, "lon": 127.69},
     {"id": "fukuoka", "label": "福岡", "label_en": "Fukuoka", "lat": 33.59, "lon": 130.40},
-    {"id": "tokyo", "label": "東京", "label_en": "Tokyo", "lat": 35.69, "lon": 139.69}
+    {"id": "tokyo", "label": "東京", "label_en": "Tokyo", "lat": 35.69, "lon": 139.69},
+    {"id": "ishigaki", "label": "石垣", "label_en": "Ishigaki", "lat": 24.34, "lon": 124.16},
+    {"id": "minamidaito", "label": "南大東", "label_en": "Minamidaito", "lat": 25.83, "lon": 131.23},
+    {"id": "osaka", "label": "大阪", "label_en": "Osaka", "lat": 34.68, "lon": 135.52},
+    {"id": "sendai", "label": "仙台", "label_en": "Sendai", "lat": 38.26, "lon": 140.90},
+    {"id": "sapporo", "label": "札幌", "label_en": "Sapporo", "lat": 43.06, "lon": 141.33},
+    {"id": "kagoshima", "label": "鹿児島", "label_en": "Kagoshima", "lat": 31.55, "lon": 130.55},
+    {"id": "hiroshima", "label": "広島", "label_en": "Hiroshima", "lat": 34.40, "lon": 132.46},
+    {"id": "ehime", "label": "愛媛", "label_en": "Ehime", "lat": 33.84, "lon": 132.78},
+    {"id": "nagoya", "label": "名古屋", "label_en": "Nagoya", "lat": 35.17, "lon": 136.97},
+    {"id": "niigata", "label": "新潟", "label_en": "Niigata", "lat": 37.89, "lon": 139.02},
+    {"id": "kanazawa", "label": "金沢", "label_en": "Kanazawa", "lat": 36.59, "lon": 136.63}
   ],
   "ptop": 300,
   "elements": ["dd", "omega", "ept", "wind"]

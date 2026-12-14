@@ -114,7 +114,8 @@ def _render_ft(args):
             return F0
 
     if model != "jra55":   # 時間高度断面図用に、設定した地点のプロファイルだけ保存する（追加の取得は無い）
-        for region in regions:
+        # GSM は全球(main)と日本域(rjp)で気圧面と格子が違う → 全ステップで同じ rjp（3時間毎・細かい）を使う
+        for region in sorted(regions, key=lambda r: nwp_charts.REGIONS[r].get("src") != "rjp"):
             Fth = fields(region)
             if Fth is not None:
                 try:
