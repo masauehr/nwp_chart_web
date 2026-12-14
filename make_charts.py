@@ -27,6 +27,7 @@ import nwp_charts
 import gsm_source
 import msm_source
 import jra55_source
+import timeheight
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT / "output"
@@ -112,6 +113,16 @@ def _render_ft(args):
         def fields(region):
             return F0
 
+    if model != "jra55":   # 時間高度断面図用に、設定した地点のプロファイルだけ保存する（追加の取得は無い）
+        for region in regions:
+            Fth = fields(region)
+            if Fth is not None:
+                try:
+                    timeheight.save_profiles(model, init_s, ft, Fth)
+                except Exception as e:
+                    print(f"  時間高度プロファイル失敗: {model} {init_s} FT{ft}: {e!r}", flush=True)
+                break
+
     n = 0
     for region in regions:
         F = fields(region)
@@ -166,7 +177,11 @@ def write_manifest(output_dir=None, public_only=False):
                     if charts:
                         regions[rd.name] = {c: sorted(charts[c]) for c in nwp_charts.CHARTS if c in charts}   # 図種は高層→地上（CHARTSの順）
                 if regions:
-                    inits.append({"init": d.name, "regions": regions})
+                    ent = {"init": d.name, "regions": regions}
+                    th = timeheight.read_index(d)       # 時間高度断面図（地点ごとの画像 th/<id>.png）があれば載せる
+                    if th:
+                        ent["th"] = th
+                    inits.append(ent)
         if inits:
             now = datetime.now(timezone.utc)
             legal = nwp_data.legal_text(model, now.year, now.strftime("%Y-%m-%d"))
@@ -287,6 +302,11 @@ def build(a):
                 if ok:
                     results.append(_render_ft(make_task(ft)))
     total = sum(r[1] for r in results)
+    try:   # 全ステップが済んだら、地点ごとの時間高度断面図を作る（失敗しても天気図の結果は変えない）
+        timeheight.build(model, init_s, label=nwp_data.MODELS[model]["label"], log=lambda m: print(m, flush=True))
+        timeheight.prune_data()
+    except Exception as e:
+        print(f"  時間高度断面図の作成に失敗: {e!r}", flush=True)
     for ft, n, msg in results:
         if msg != "ok":
             print(f"  FT{ft}: {msg}")

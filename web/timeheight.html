@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>時間高度断面図 | 数値モデル天気図ビューア</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #thImgBox { background:#fff; border:1px solid var(--line); }
+  #thImgBox img { display:block; width:100%; height:auto; }
+  .thNote { color:#556; font-size:12px; margin:8px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>時間高度断面図</h1>
+  <label>モデル <select id="thModel"></select></label>
+  <label>初期値 <select id="thInit"></select></label>
+  <div id="thPoints" class="seg" role="group" aria-label="地点"></div>
+  <a href="./">← 天気図</a>
+  <span id="thUpdated" style="margin-left:auto;color:#667;font-size:12px"></span>
+</header>
+<main>
+  <div id="thImgBox"><img id="thImg" alt="時間高度断面図"></div>
+  <p class="thNote" id="thNote"></p>
+  <p class="thNote">色は湿数（気温−露点。緑=湿潤≦3℃・黄〜橙=乾燥）、青線は上昇流（ω）、矢羽は風（kt）。水蒸気は信頼できる300hPa以下のみ。
+    格子点の値を補間した参考図で、公式の予報ではありません。地点・要素は <code>timeheight_config.json</code> で変更できます。</p>
+  <p class="thNote" id="thCredit"></p>
+</main>
+<script src="timeheight.js"></script>
+</body>
+</html>
