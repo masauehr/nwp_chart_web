@@ -70,3 +70,17 @@ def test_dewpoint_depression_is_zero_when_saturated(tmp_path):
     fts, profs = th.load_profiles("ecmwf", "2026010100", "naha", tmp_path / "d")
     G = th._grid(fts, profs, 300)
     assert np.nanmax(G["dd"]) < 0.5 and np.nanmin(G["dd"]) >= 0.0                                  # 飽和の湿数は0（負にならない）
+
+
+def test_english_fallback_without_cjk_font(tmp_path, monkeypatch):
+    """日本語フォントが無い環境（CI の Ubuntu）でも、□にならないよう英語表記で描ける（label_en が使われる）。"""
+    monkeypatch.setattr(th, "has_cjk", lambda: False)
+    cfg = th.load_config(tmp_path / "none.json")
+    assert [p["label_en"] for p in cfg["points"]] == ["Naha", "Fukuoka", "Tokyo"]          # 設定が無くても英語名がある
+    pt = {"id": "naha", "label": "那覇", "label_en": "Naha", "lat": 26.2, "lon": 127.7}
+    for ft in (0, 6, 12):
+        th.save_profiles("gfs", "2026010100", ft, _F(), {"points": [pt]}, data_dir=tmp_path / "d")
+    fts, profs = th.load_profiles("gfs", "2026010100", "naha", tmp_path / "d")
+    out = tmp_path / "en.png"
+    th.render_timeheight(fts, profs, datetime(2026, 1, 1), pt, str(out), model="GFS", ptop=300, elements=list(th.ELEMENTS))
+    assert out.stat().st_size > 5000

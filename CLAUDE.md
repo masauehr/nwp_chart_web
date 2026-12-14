@@ -28,6 +28,7 @@ ECMWF（IFS・AIFS）オープンデータ・NOAA GFS（0.25°）・**気象庁G
 - 設定は **git に入れた `timeheight_config.json`**（CI にも効く）。既定は那覇・福岡・東京。**容量が増えすぎたら `points` を那覇のみにして push**。地点IDはファイル名になるので英数字のみ（`load_config` が検証）。不正な設定は既定へ戻す。
 - 失敗しても天気図の作図結果は変えない（`save_profiles`・`build` は例外を握って出力）。JRA-55 は対象外。古い `data/th/` は `prune_data`（4日）、画像は初期値の整理（`prune` 系の `*/*.png`）で一緒に消える。
 - `th/` は `REGIONS` にないので、`is_built`・manifest の地域走査には影響しない。
+- **文字化け（2026-12-14 に公開サイトで発生）**: CI の Ubuntu には日本語フォントが無く、タイトル・凡例が□になった（天気図は ASCII だけなので気づかなかった）。対策は2つ: `update-model.yml` で `fonts-ipafont-gothic（nwp_xsection_api と同じ）` を入れる／`timeheight.has_cjk()` で日本語フォントが無ければ英語表記へ自動で切り替える（地点名は設定の `label_en`）。**画像に日本語を足すときは両方の表記を用意すること**（`render_timeheight` の `T(ja, en)`）。
 
 ## 公開サイトからの断面図（Render の API・2026-11-12 有効化。API 側は別リポジトリ nwp_xsection_api）
 - `web/config.js` の `window.NWP_XSECTION_API`（Render の URL）が**空なら従来どおり**（公開版は閲覧専用）。URL を入れて push すると `web/custom.js` が `REMOTE_MODE` になり、公開サイトで断面図を作れる（作図は認証なし・公開サイトへの掲載だけ合言葉）。API の応答形式（`/api/xsection`・`/api/emagram`・`/api/job/<id>`・`/api/publish`）を変えたら nwp_xsection_api と一緒に直す。

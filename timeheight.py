@@ -33,14 +33,23 @@ PTOPS = (200, 250, 300, 400, 500, 600, 700)   # 表示する高度の上端[hPa]
 
 DEFAULT_CONFIG = {
     "points": [
-        {"id": "naha", "label": "那覇", "lat": 26.21, "lon": 127.69},
-        {"id": "fukuoka", "label": "福岡", "lat": 33.59, "lon": 130.40},
-        {"id": "tokyo", "label": "東京", "lat": 35.69, "lon": 139.69},
+        {"id": "naha", "label": "那覇", "label_en": "Naha", "lat": 26.21, "lon": 127.69},
+        {"id": "fukuoka", "label": "福岡", "label_en": "Fukuoka", "lat": 33.59, "lon": 130.40},
+        {"id": "tokyo", "label": "東京", "label_en": "Tokyo", "lat": 35.69, "lon": 139.69},
     ],
     "ptop": 300,
     "elements": ["dd", "omega", "ept", "wind"],
 }
-FONT = ["Hiragino Sans", "Noto Sans CJK JP", "Arial Unicode MS", "DejaVu Sans"]
+FONT = ["Hiragino Sans", "Noto Sans CJK JP", "IPAGothic", "IPAexGothic", "Arial Unicode MS", "DejaVu Sans"]   # 日本語が出る順（Mac→Linux。nwp_xsection_api と同じ）
+CJK_FONTS = ("Hiragino Sans", "Noto Sans CJK JP", "IPAGothic", "IPAexGothic", "Arial Unicode MS")
+ELEMENTS_EN = {"dd": "Dew-point depression", "omega": "Omega", "theta": "Theta", "ept": "Theta-e", "t": "Temperature", "wind": "Wind"}
+
+
+def has_cjk():
+    """日本語フォントがあるか。無い環境（CI の Ubuntu など）では日本語が□になるので、英語表記へ切り替える。"""
+    from matplotlib import font_manager as fm
+    names = {f.name for f in fm.fontManager.ttflist}
+    return any(n in names for n in CJK_FONTS)
 
 
 def load_config(path=None):
@@ -59,7 +68,7 @@ def load_config(path=None):
         except (KeyError, TypeError, ValueError):
             continue
         if re.fullmatch(r"[A-Za-z0-9_]+", pid) and -15 <= lat <= 82 and 50 <= lon <= 185:   # ファイル名になるので英数字のみ。範囲は nwp_data.CROP
-            pts.append({"id": pid, "label": str(x.get("label") or pid), "lat": lat, "lon": lon})
+            pts.append({"id": pid, "label": str(x.get("label") or pid), "label_en": str(x.get("label_en") or pid.title()), "lat": lat, "lon": lon})
     if "points" in user:
         cfg["points"] = pts                 # 空リストなら作らない（機能を止める）
     if user.get("ptop") in PTOPS:
@@ -192,6 +201,9 @@ def render_timeheight(fts, profs, init, point, outpath, model="", ptop=300, elem
     from matplotlib.colors import BoundaryNorm, ListedColormap
     import nwp_charts as nc
     els = [e for e in ELEMENTS if e in (elements or DEFAULT_CONFIG["elements"])]
+    ja = has_cjk()                                   # 日本語フォントが無ければ英語表記（文字化けさせない）
+    def T(j, e):
+        return j if ja else e
     G = _grid(fts, profs, ptop)
     tt, lf = G["tt"], G["lf"]
     W, H = 11.0, 6.4
@@ -246,36 +258,41 @@ def render_timeheight(fts, profs, init, point, outpath, model="", ptop=300, elem
     ax.set_xlim(tt[0], tt[-1])
     xt = np.arange(0, tt[-1] + 0.1, 12 if tt[-1] > 36 else 6)
     ax.set_xticks(xt)
-    ax.set_xticklabels([f"{(init + timedelta(hours=float(h))):%d日%H}Z" for h in xt], fontsize=8, family=FONT)
-    ax.set_xlabel("有効時刻（UTC）", family=FONT)
+    ax.set_xticklabels([(f"{(init + timedelta(hours=float(h))):%d日%H}Z" if ja else f"{(init + timedelta(hours=float(h))):%d/%H}Z")
+                        for h in xt], fontsize=8, family=FONT)
+    ax.set_xlabel(T("有効時刻（UTC）", "Valid time (UTC)"), family=FONT)
     ax.grid(alpha=0.25)
     for h in xt:                                                                                # 日付変わり目（UTC 0時）を強調
         if (init + timedelta(hours=float(h))).hour == 0:
             ax.axvline(h, color="#666666", lw=0.9, alpha=0.6, zorder=5)
     legend = []
     if "dd" in els:
-        legend.append("色: 湿数 T−Td (℃)\n  緑=湿潤(≦3℃) 黄〜橙=乾燥\n  緑太線: 3℃")
+        legend.append(T("色: 湿数 T−Td (℃)\n  緑=湿潤(≦3℃) 黄〜橙=乾燥\n  緑太線: 3℃", "Color: T-Td (C)\n  green=moist (<=3C)\n  yellow/orange=dry\n  bold green: 3C"))
     if "omega" in els:
-        legend.append("青線: 上昇流 ω (hPa/h)\n  （負=上昇）")
+        legend.append(T("青線: 上昇流 ω (hPa/h)\n  （負=上昇）", "Blue: omega (hPa/h)\n  (negative=ascent)"))
     if "theta" in els:
-        legend.append("黒線: 温位 (K)")
+        legend.append(T("黒線: 温位 (K)", "Black: theta (K)"))
     if "ept" in els:
-        legend.append("赤線: 相当温位 (K)")
+        legend.append(T("赤線: 相当温位 (K)", "Red: theta-e (K)"))
     if "t" in els:
-        legend.append("灰線: 気温 (℃)・太線=0℃")
+        legend.append(T("灰線: 気温 (℃)・太線=0℃", "Gray: temperature (C)\n  bold=0C"))
     if "wind" in els:
-        legend.append("矢羽: 風 (kt)")
-    legend.append("※水蒸気は300hPa以下のみ")
+        legend.append(T("矢羽: 風 (kt)", "Barbs: wind (kt)"))
+    legend.append(T("※水蒸気は300hPa以下のみ", "* moisture: 300hPa and below only"))
     fig.text(0.81, 0.86, "\n\n".join(legend), fontsize=8, va="top", family=FONT)
     if cf is not None:
         cax = fig.add_axes([0.81, 0.14, 0.16, 0.016])
         cb = fig.colorbar(cf, cax=cax, orientation="horizontal", ticks=[0, 1, 2, 3, 5, 9, 15])
-        cb.set_label("湿数 (℃)", fontsize=7, family=FONT)
+        cb.set_label(T("湿数 (℃)", "T-Td (C)"), fontsize=7, family=FONT)
         cb.ax.tick_params(labelsize=6)
-    fig.text(0.07, 0.945, f"{point['label']} ({point['lat']:.2f}N, {point['lon']:.2f}E) 時間高度断面図",
+    name = point["label"] if ja else (point.get("label_en") or str(point.get("id", "")).title() or "Point")
+    fig.text(0.07, 0.945, f"{name} ({point['lat']:.2f}N, {point['lon']:.2f}E) " + T("時間高度断面図", "Time-height section"),
              fontsize=14, family=FONT, va="center")
-    fig.text(0.07, 0.91, "・".join(ELEMENTS[e].split("（")[0] for e in els) + f"　上端{ptop}hPa　格子点の値を補間",
-             fontsize=8, color="#555555", family=FONT, va="center")
+    if ja:
+        sub = "・".join(ELEMENTS[e].split("（")[0] for e in els) + f"　上端{ptop}hPa　格子点の値を補間"
+    else:
+        sub = ", ".join(ELEMENTS_EN[e] for e in els) + f"   top {ptop}hPa   interpolated from grid points"
+    fig.text(0.07, 0.91, sub, fontsize=8, color="#555555", family=FONT, va="center")
     fig.text(0.006, 0.012, f"{model} INIT:{init:%m/%d %H:%M}(UTC)".strip(), fontsize=9, va="bottom")
     fig.savefig(outpath, dpi=nc.DPI)
     plt.close(fig)
