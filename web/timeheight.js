@@ -36,7 +36,7 @@
     state.init = ent.init;
     fill($("thInit"), inits.map(function (i) { return [i.init, initText(i.init)]; }), state.init);
     var pts = ent.th.points;
-    if (!pts.some(function (p) { return p.id === state.point; })) state.point = pts[0].id;
+    if (!pts.some(function (p) { return p.id === state.point; })) state.point = pts.some(function (p) { return p.id === "naha"; }) ? "naha" : pts[0].id;
     var box = $("thPoints"); box.innerHTML = "";
     pts.forEach(function (p) {
       var b = document.createElement("button"); b.textContent = p.label;

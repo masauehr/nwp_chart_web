@@ -35,7 +35,7 @@ DEFAULT_CONFIG = {
     "points": [
         {"id": "naha", "label": "那覇", "label_en": "Naha", "lat": 26.21, "lon": 127.69},
         {"id": "fukuoka", "label": "福岡", "label_en": "Fukuoka", "lat": 33.59, "lon": 130.40},
-        {"id": "tokyo", "label": "東京", "label_en": "Tokyo", "lat": 35.69, "lon": 139.69},
+        {"id": "tokyo", "label": "東京", "label_en": "Tokyo", "lat": 35.69, "lon": 139.75},
     ],
     "ptop": 300,
     "elements": ["dd", "omega", "ept", "wind"],
