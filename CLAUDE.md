@@ -29,6 +29,7 @@ ECMWF（IFS・AIFS）オープンデータ・NOAA GFS（0.25°）・**気象庁G
 - 失敗しても天気図の作図結果は変えない（`save_profiles`・`build` は例外を握って出力）。JRA-55 は対象外。古い `data/th/` は `prune_data`（4日）、画像は初期値の整理（`prune` 系の `*/*.png`）で一緒に消える。
 - GSM は全球(main・12層)と日本域(rjp・14層)で気圧面が違うので、プロファイルは常に rjp から取る（`make_charts._render_ft`）。`_grid` はステップで層の数が違っても描ける（2026-12-15 に IndexError で全地点が失敗した）。
 - `th/` は `REGIONS` にないので、`is_built`・manifest の地域走査には影響しない。
+- **フォント導入の手順は失敗してもジョブを止めない**（`apt-get update || true`・`install || echo ::warning::`。2026-12-15 に tenkizu_web で apt リポジトリの一時的な 403 により ECMWF の作図が失敗した対策）。
 - **文字化け（2026-12-14 に公開サイトで発生）**: CI の Ubuntu には日本語フォントが無く、タイトル・凡例が□になった（天気図は ASCII だけなので気づかなかった）。対策は2つ: `update-model.yml` で `fonts-ipafont-gothic（nwp_xsection_api と同じ）` を入れる／`timeheight.has_cjk()` で日本語フォントが無ければ英語表記へ自動で切り替える（地点名は設定の `label_en`）。**画像に日本語を足すときは両方の表記を用意すること**（`render_timeheight` の `T(ja, en)`）。
 
 ## 公開サイトからの断面図（Render の API・2026-11-12 有効化。API 側は別リポジトリ nwp_xsection_api）

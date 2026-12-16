@@ -65,7 +65,10 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: 日本語フォント（時間高度断面図の文字化け防止）
-        run: sudo apt-get install -y --no-install-recommends fonts-ipafont-gothic   # nwp_xsection_api（Render）と同じ。小さく、日本語が出ると実証済み
+        # フォントは nwp_xsection_api（Render）と同じ。導入に失敗しても作図は止めない（フォントが無ければ図は英語表記になる）
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq --no-install-recommends fonts-ipafont-gothic || echo "::warning::日本語フォントを導入できませんでした（時間高度断面図は英語表記になります）"
 
       - name: Natural Earth（海岸線）のキャッシュ
         uses: actions/cache@v4
