@@ -423,3 +423,9 @@ tenkizu_web（天気図・断面図・エマグラムのビューア）で作っ
 - **フォント導入の失敗で更新を止めない（2026-12-16）**: apt の一時的な失敗があっても作図を続ける（フォントが入らなければ図は英語表記）。tenkizu_web で起きた失敗への対策を横展開したもの（経緯は pc_docs の manuals/pc-tips/smartphone-branch-merge.md）。
 - **文字化け対策（2026-12-14）**: CI の Ubuntu に日本語フォントが無く、公開サイトの図で日本語が□になった。`update-model.yml` で `fonts-ipafont-gothic（nwp_xsection_api と同じ）` を入れ、さらにフォントが無い環境では英語表記（地点名は設定の `label_en`）に自動で切り替える。
 - コード: `timeheight.py`（設定・抽出・作図・一括作成）・`make_charts.py`（保存と作成の呼び出し・manifest）・`web/timeheight.html`/`timeheight.js`・テスト `tests/test_timeheight.py`。**対象モデル**: ECMWF・GFS・AIFS（公開サイトにも載る）と、ローカル専用の GSM・MSM（`output/<gsm|msm>/<初期値>/th/`。公開しない仕組みは天気図と同じ）。GSM/MSM は気圧面が14〜16層あり（100〜1000hPa）、ECMWF/GFS より鉛直が細かい（画像は約100〜130KB）。JRA-55 は対象外。
+
+## 自動取得が固まる不具合の修正（2026-12-27）
+- **症状**: MSM の自動取得が 12/24 22:00 から止まった。プロセスが残り続け、launchd が次の実行を始められなかった。
+- **原因**: macOS では、通信中のスレッドがある状態で子プロセスを起動（fork）するとデッドロックすることがある。`make_charts.py` はダウンロードを始めてから作図プロセスを起動していた。
+- **修正**: 作図プロセスを先に全部起動してからダウンロードを始める。あわせて `update_latest.py` は、作図が2時間を超えたら終了させる（`CHILD_TIMEOUT_SEC`）。
+- **固まったときの確認**: `pgrep -lf 'update_latest|make_charts'` で開始日時の古いプロセスが残っていれば、終了させると次の定期実行から再開する。
