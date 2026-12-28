@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import publish  # noqa: E402
 
@@ -81,3 +83,22 @@ def test_remote_tip_parses_ls_remote(monkeypatch):
     assert publish.remote_tip("origin", "gh-pages") is None                  # ブランチが無い
     monkeypatch.setattr(publish, "git", lambda *a, **k: NS(returncode=128, stdout="", stderr="x"))
     assert publish.remote_tip("origin", "gh-pages") is None                  # ネットワーク失敗
+
+
+def test_fetch_tip_missing_branch_is_none_but_failure_raises(tmp_path, monkeypatch):
+    """ブランチが無いときだけ None。通信の失敗は例外にして、取り込めないまま公開しない。"""
+    clone, publish_site = _site(tmp_path)
+    monkeypatch.setattr(publish, "ROOT", clone)
+    monkeypatch.setattr(publish.time, "sleep", lambda s: None)
+    assert publish.fetch_tip("origin", "gh-pages") is None
+    publish_site({"output/ecmwf/2026121000/a.png": b"A"})
+    assert len(publish.fetch_tip("origin", "gh-pages")) == 40
+    with pytest.raises(RuntimeError):
+        publish.pull_many(str(tmp_path / "nowhere.git"), "gh-pages", ["ecmwf"])
+
+
+def test_git_timeout_raises(tmp_path, monkeypatch):
+    """git が終わらないときは、時間制限で子プロセスごと止めて例外にする。"""
+    monkeypatch.setattr(publish, "ROOT", tmp_path)
+    with pytest.raises(RuntimeError, match="終わりません"):
+        publish.git("-c", "alias.wait=!sleep 30", "wait", timeout=1)
