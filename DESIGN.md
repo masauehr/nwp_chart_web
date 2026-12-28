@@ -65,7 +65,7 @@ web/ (相対パス) ← server.py(ローカル) / 静的ホスト(公開)
 ### 実データで確認した事実
 | 項目 | 内容 |
 |---|---|
-| 配信元 | `https://data.ecmwf.int/forecasts/{YYYYMMDD}/{HH}z/aifs-single/0p25/oper/{YYYYMMDDHH}0000-{step}h-oper-fc.{grib2,index}`（IFSと同じ構造でパスの `ifs`→`aifs-single`。公式ページは「IFSと命名が異なる」とも書くが、実際のファイルは上の名前で存在し `.index` もある） |
+| 配信元（2026-12-28 から公式の複製を先に使う。下の節） | `https://data.ecmwf.int/forecasts/{YYYYMMDD}/{HH}z/aifs-single/0p25/oper/{YYYYMMDDHH}0000-{step}h-oper-fc.{grib2,index}`（IFSと同じ構造でパスの `ifs`→`aifs-single`。公式ページは「IFSと命名が異なる」とも書くが、実際のファイルは上の名前で存在し `.index` もある） |
 | 初期値・予報時間 | 00/06/12/18UTC すべて、**6時間刻み**、72h まで取得可能を確認（公式は360hまで） |
 | 容量 | 1ステップ全体 約56MB → 必要変数だけ 約22MB（IFSと同程度） |
 | 気圧面変数 | `gh, z, t, u, v, w, q`（14面）。**相対湿度 `r` が無い** |
@@ -126,4 +126,4 @@ web/ (相対パス) ← server.py(ローカル) / 静的ホスト(公開)
 
 - 対処: 取得先を ECMWF 公式の複製（Google Cloud → AWS）→ 公式サーバーの順に試す。ファイル名・バイト位置・利用条件（CC BY 4.0）は同じ。全部だめなら待って最初からやり直す。公式サーバーが 404 のときは未配信とみなして待たない。
 - 経緯: `tenkizu_web` で公式サーバーが接続を切る失敗が出たため、同じ方式を移した。
-- 確認: テスト128件合格。ECMWF・AIFS の FT12 を複製から部分取得できた（各22秒）。GitHub Actions での確認は push 後。
+- 確認: テスト128件合格。ECMWF・AIFS の FT12 を複製から部分取得できた（各22秒）。GitHub Actions でも 10:30 JST の回で ECMWF 18Z の377枚を作成、取得の失敗なし（2026-12-28。ログに取得先は出ない）。

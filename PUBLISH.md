@@ -10,7 +10,7 @@
 
 | | ECMWF オープンデータ | NOAA GFS |
 |---|---|---|
-| 取得元 | data.ecmwf.int（0.25°、IFS HRES） | noaa-gfs-bdp-pds（AWS 公開バケット、0.25°） |
+| 取得元 | ECMWF 公式の複製（Google Cloud → AWS）→ data.ecmwf.int（0.25°、IFS HRES） | noaa-gfs-bdp-pds（AWS 公開バケット、0.25°） |
 | 認証 | 不要 | 不要 |
 | 1ステップ（全体） | 約102MB | 約543MB |
 | 必要変数だけ（部分取得） | **約19MB** | **約38MB** |
