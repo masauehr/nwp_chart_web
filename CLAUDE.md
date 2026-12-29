@@ -53,7 +53,7 @@ ECMWF（IFS・AIFS）オープンデータ・NOAA GFS（0.25°）・**気象庁G
 
 ## MSM（ローカル専用モデル・2026-11-27）
 - `nwp_data.MODELS["msm"]`（`local_only`）。**公開しない**（GSM と同じ除外が `local_only` で効く。外さない）。`msm_source.py` は `gsm_source.py` のコピー調整、`past_msm.py` は `past_gsm.py` のコピー調整（共通部品化しない）。
-- 地域は `japan3`/`okinawa3` のみ（`japan`/`okinawa`/`asia` は `exclude=("msm",)`）。表示範囲は MSM だけ `REGIONS` の `per_model` で上書き（GSM と共用のキー。`region_def`）。FT間隔3h。00/12Zは78h・他は39h（`nwp_data.max_step`。`update_latest`・`msm_source.find_latest_complete` は初期値ごとに上限を丸める）。
+- 地域は `japan3`/`okinawa3` のみ（`japan`/`okinawa`/`asia` は `exclude=("msm",)`）。日本域の表示範囲は GSM と共通。南西域は MSM だけ `REGIONS` の `per_model` で上書き（`region_def`）。FT間隔3h。00/12Zは78h・他は39h（`nwp_data.max_step`。`update_latest`・`msm_source.find_latest_complete` は初期値ごとに上限を丸める）。
 - **等圧面（0.25°×0.2°・253×241）と地上（0.125°×0.1°・505×481）の格子が違う** → `msm_source._finish` で等圧面を線形補間で地上にそろえる（外さない）。降水は直前1時間窓（startStep=ft-1）。
 - launchd は雛形 `launchd/com.masahiro.nwp_chart_web_msm.plist`（登録はユーザー）。`disk_guard` の `msm_gb`・`output_gb`（6GB）。断面図・エマグラムは MSM 非対応。
 

@@ -70,16 +70,15 @@ REGIONS = {
     "asia": dict(label="東アジア広域", kind="lcc", center=(115.0, 33.0), width_km=8600,
                  bbox=(55, 180, -8, 80), barb_n=24, coast="50m", zoom=1, exclude=("msm",)),
     # GSM 日本域 0.125°（Rjp, 3時間毎）。データ範囲は 120-150E, 20-50N。**GSM（ローカル専用）だけ**が持つ地域
-    "japan3": dict(label="日本域（0.125°・3時間毎）", kind="lcc", center=(134.0, 34.0), width_km=3100,
+    # 下端は東経121度で北緯22.4度（MSMのデータの南限・台湾の南端付近）。GSM・MSM共通
+    "japan3": dict(label="日本域（0.125°・3時間毎）", kind="lcc", center=(135.0, 35.546), width_km=3530,
                    bbox=(120, 150, 20, 50), barb_n=20, coast="10m", zoom=1, src="rjp", models=("gsm", "msm"),
-                   label_zones=JAPAN_ZONES,
-                   # MSMだけ日本周辺に寄せ、北海道の北端まで入れる（GSMは上の定義のまま）
-                   per_model={"msm": dict(center=(135.0, 36.0), width_km=3400)}),
+                   label_zones=JAPAN_ZONES),
     "okinawa3": dict(label="南西域（0.125°・3時間毎）", kind="pc", center=(133.0, 30.0), width_deg=26.0,
                      bbox=(120, 150, 20, 50), barb_n=16, coast="10m", zoom=1, src="rjp", models=("gsm", "msm"),
                      label_zones=("east_china_sea",),
-                     # MSMだけ沖縄周辺に寄せる（データの無い西端・南端は白くなる）
-                     per_model={"msm": dict(center=(128.0, 28.5), width_deg=22.0)}),
+                     # MSMだけ沖縄周辺に寄せる（データの範囲 東経120度以東・北緯22.4度以北に収めて白地を出さない）
+                     per_model={"msm": dict(center=(129.5, 29.62), width_deg=19.0)}),
 }
 
 
