@@ -243,6 +243,43 @@ def build_jra55(a):
     return 0 if total else 1
 
 
+RETRY_ROUNDS = 2      # 取得に失敗した予報時間を、同じ回の最後に取り直す回数
+RETRY_WAIT_S = 30     # 取り直す前に待つ秒数（接続切断が続いているのを避ける）
+
+
+def fetch_all(model, ft_list, dl, on_ready, ex, rounds=RETRY_ROUNDS, wait_s=RETRY_WAIT_S):
+    """全予報時間を取得し、揃ったものから on_ready(ft) に渡す。揃わなかったものは最後に取り直す。
+
+    dl(ft) は (ft, 状態) を返す。状態は "ok"（揃った）/"partial"（一部だけ取れた）/"fail"。
+    取り直しても揃わない場合、"partial" は取れた分だけ作図し、"fail" はスキップする。
+    """
+    pending, partial = list(ft_list), set()
+    for attempt in range(rounds + 1):
+        if attempt:
+            print(f"  {model}: 取得できなかった予報時間 {len(pending)} 個を {wait_s} 秒後に再取得"
+                  f"（{attempt}/{rounds} 回目）", flush=True)
+            time.sleep(wait_s)
+        failed = []
+        for f in as_completed([ex.submit(dl, ft) for ft in pending]):
+            ft, state = f.result()
+            if state == "ok":
+                on_ready(ft)
+                print(f"  {model} FT{ft}h 取得完了 → 作図開始", flush=True)
+                continue
+            failed.append(ft)
+            if state == "partial":
+                partial.add(ft)
+        pending = sorted(failed)
+        if not pending:
+            return
+    for ft in pending:
+        if ft in partial:
+            on_ready(ft)
+            print(f"  {model} FT{ft}h は一部のみ取得 → 取れた分を作図", flush=True)
+        else:
+            print(f"  {model} FT{ft}h 取得失敗（スキップ）", flush=True)
+
+
 def build(a):
     """1モデル・1初期値を作る。"""
     model = a.model
@@ -266,24 +303,30 @@ def build(a):
         return (model, init_s, ft, a.charts, a.regions, str(data_dir), a.interval, a.keep_data)
 
     def dl(ft):
-        """1ステップ分を取得する。ECMWF系は降水の差分用に1つ前のステップの tp も取る。"""
+        """1ステップ分を取得する。ECMWF系は降水の差分用に1つ前のステップの tp も取る。(ft, 状態) を返す。"""
         if model == "msm":
-            return ft, a.no_download or msm_source.fetch(init, ft, data_dir)
+            return ft, "ok" if a.no_download or msm_source.fetch(init, ft, data_dir) else "fail"
         if model == "gsm":
-            srcs = {nwp_charts.REGIONS[r].get("src", "main") for r in a.regions}
             if a.no_download:
-                return ft, True
-            return ft, gsm_source.fetch(init, ft, data_dir, "main" in srcs, "rjp" in srcs)
+                return ft, "ok"
+            srcs = {nwp_charts.REGIONS[r].get("src", "main") for r in a.regions}
+            want = ("main" in srcs, "rjp" in srcs)
+            if not gsm_source.fetch(init, ft, data_dir, *want):
+                return ft, "fail"
+            return ft, "ok" if gsm_source.is_fetched(init, ft, data_dir, *want) else "partial"
         if a.no_download:
-            return ft, (data_dir / model / init_s / f"f{ft:03d}.grib2").exists()
-        ok = nwp_data.fetch_subset(model, init, ft, data_dir) is not None
-        if ok and model in nwp_data.ECMWF_LIKE and ft - a.interval >= 1:
-            nwp_data.fetch_tp_only(init, ft - a.interval, data_dir, model)
-        return ft, ok
+            return ft, "ok" if (data_dir / model / init_s / f"f{ft:03d}.grib2").exists() else "fail"
+        if nwp_data.fetch_subset(model, init, ft, data_dir) is None:
+            return ft, "fail"
+        if model in nwp_data.ECMWF_LIKE and ft - a.interval >= 1:
+            if nwp_data.fetch_tp_only(init, ft - a.interval, data_dir, model) is None:
+                return ft, "partial"
+        return ft, "ok"
 
     # 取得と作図は「全ステップの取得が終わるまで待たず」重ねて進める:
     # 1ステップ取得できたらすぐ作図に回す（取得は別スレッド、作図は別プロセス）
     print(f"{model}: 取得と作図を並行して実行（FT {len(ft_list)} 個、必要な変数だけ取得）", flush=True)
+    rounds = 0 if a.no_download else RETRY_ROUNDS
     results = []
     with ThreadPoolExecutor(max_workers=a.dl_jobs) as dl_ex:
         if a.jobs > 1:
@@ -292,22 +335,12 @@ def build(a):
                 # macOSでは通信中のスレッドがある状態で子プロセスを起動(fork)するとデッドロックする
                 for f in [rn_ex.submit(time.sleep, 0.5) for _ in range(a.jobs)]:
                     f.result()
-                dl_futs = [dl_ex.submit(dl, ft) for ft in ft_list]
                 rn_futs = []
-                for f in as_completed(dl_futs):
-                    ft, ok = f.result()
-                    if ok:
-                        rn_futs.append(rn_ex.submit(_render_ft, make_task(ft)))
-                        print(f"  {model} FT{ft}h 取得完了 → 作図開始", flush=True)
-                    else:
-                        print(f"  {model} FT{ft}h 取得失敗（スキップ）", flush=True)
+                fetch_all(model, ft_list, dl, lambda ft: rn_futs.append(rn_ex.submit(_render_ft, make_task(ft))),
+                          dl_ex, rounds)
                 results = [f.result() for f in rn_futs]
         else:
-            dl_futs = [dl_ex.submit(dl, ft) for ft in ft_list]
-            for f in as_completed(dl_futs):
-                ft, ok = f.result()
-                if ok:
-                    results.append(_render_ft(make_task(ft)))
+            fetch_all(model, ft_list, dl, lambda ft: results.append(_render_ft(make_task(ft))), dl_ex, rounds)
     total = sum(r[1] for r in results)
     try:   # 全ステップが済んだら、地点ごとの時間高度断面図を作る（失敗しても天気図の結果は変えない）
         timeheight.build(model, init_s, label=nwp_data.MODELS[model]["label"], log=lambda m: print(m, flush=True))

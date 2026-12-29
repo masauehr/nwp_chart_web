@@ -356,6 +356,17 @@ def fetch(init: datetime, ft: int, data_dir: Path, want_main: bool, want_rjp: bo
     return ok
 
 
+def is_fetched(init: datetime, ft: int, data_dir: Path, want_main: bool, want_rjp: bool) -> bool:
+    """fetch() で取るべきファイルが全部手元にあるか。fetch() は一部だけ取れても True を返すので、これで確かめる。"""
+    if want_main and ft % 6 == 0:
+        steps = [ft, ft - 6] if ft > 6 else [ft]
+        if not all((Path(data_dir) / gsm_filename(init, s)).exists() for s in steps):
+            return False
+    if want_rjp and ft % 3 == 0:
+        return all(local_rjp(data_dir, init, kind, ft) for kind in ("L-pall", "Lsurf"))
+    return True
+
+
 def load(init: datetime, ft: int, src: str, data_dir: Path) -> dict | None:
     """src='main'(Rgl全球0.5°) または 'rjp'(日本域0.125°) の場を、描画用の辞書として読む。無ければ None。"""
     if src == "rjp":

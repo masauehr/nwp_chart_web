@@ -68,6 +68,9 @@ ECMWF（IFS・AIFS）オープンデータ・NOAA GFS（0.25°）・**気象庁G
 - `japan`↔`japan3`、`okinawa`↔`okinawa3` は、モデルが片方を持たないときに読み替える（`web/app.js`・`web/board/board.js` の `REGION_ALIAS`/`regionFor`。直すときは両方）。
 - `update_latest.py` は GSM・MSM のみ、直近24時間の取り逃した初期値も作る（`missed_inits`・`--backfill-hours`）。公開用モデルには広げない（容量）。
 
+## 取得失敗の再取得（2026-12-30）
+- `make_charts.fetch_all` が、揃わなかった予報時間を同じ回の最後に取り直す（`RETRY_ROUNDS`=2・`RETRY_WAIT_S`=30）。`dl` は `ok`/`partial`/`fail` を返す。GSM は `fetch` が一部だけでも True を返すので `gsm_source.is_fetched` で確かめる。テストは `tests/test_fetch_retry.py`。
+
 ## 取得時刻の実測
 - **画面にも同じ表がある**（通常版のフッターの折りたたみ・画用紙版の使い方パネル）。値を変えるときは README と両方の画面を直す。
 - **自動取得する初期値**: ECMWF は 00/12/**18**Z、GFS・AIFS は 00/12Z（06Z は取らない。容量の都合）。MSM（ローカル）も 00/12/**18**Z（00/12Zは78h・18Zは39hまで）。GSM（ローカル）は 00/12/**18**Z（06Z は手動。06/18Z は FT132h まで提供で作図は72hまでなので問題なし）。揃うまでの目安は GFS 約4〜6h・AIFS 約5.3〜9h・ECMWF 約6.6〜11.4h。表は README の「各モデルの自動取得の初期値と、取得（公開）時刻の目安」。
