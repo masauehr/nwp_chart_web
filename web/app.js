@@ -15,8 +15,15 @@
   const S = { manifest: null, local: false, model: null, model2: null, cmp: false, fig: false, region2: null, chart2: null, init: null, region: null, chart: null, ft: 0, timer: null };
   const cache = new Map(); // 先読み画像（再生を滑らかにする）
 
+  // 範囲が少し違うだけの地図は、同じ地図として扱う（MSMは日本域・南西域しか持たないため、他モデルと並べられるようにする）
+  const REGION_ALIAS = { japan: "japan3", japan3: "japan", okinawa: "okinawa3", okinawa3: "okinawa" };
+  // そのモデルがその地図を持たず、対応する地図を持つなら、対応する地図を返す
+  const regionFor = (model, region) => {
+    const m = regionMap(model), alt = REGION_ALIAS[region];
+    return !m[region] && alt && m[alt] ? alt : region;
+  };
   const imgUrl = (model, init, region, chart, ft) =>
-    `${OUT}${model}/${init}/${region}/${chart}_${String(ft).padStart(3, "0")}.png`;
+    `${OUT}${model}/${init}/${regionFor(model, region)}/${chart}_${String(ft).padStart(3, "0")}.png`;
 
   const pad = (n) => String(n).padStart(2, "0");
 
@@ -49,7 +56,7 @@
   const regionMap = (model) => (modelInits(model).find((i) => i.init === S.init) || modelInits(model)[0] || {}).regions || {};
   const listAt = (model, init, region, chart) => {
     const e = modelInits(model).find((i) => i.init === init);
-    return ((((e || {}).regions || {})[region] || {})[chart]) || [];
+    return ((((e || {}).regions || {})[regionFor(model, region)] || {})[chart]) || [];
   };
   const regionsAvail = () => [...new Set(shownModels().flatMap((m) => Object.keys(regionMap(m))))];   // 並びは manifest の順＝広い順（東アジア広域→日本周辺→日本域→沖縄周辺→南西域）
   // 図種の並びは 高層→地上。公開側の manifest は次の更新まで古い順のままなので、画面側にも順を持つ（nwp_charts.CHARTS と同じ順）。
@@ -60,7 +67,7 @@
     return i >= 0 ? i : 100 + Object.keys(S.manifest.charts).indexOf(c);
   };
   const byChart = (list) => list.sort((a, b) => chartRank(a) - chartRank(b));
-  const chartsAvail = (region) => byChart([...new Set(shownModels().flatMap((m) => Object.keys(regionMap(m)[region] || {})))]);
+  const chartsAvail = (region) => byChart([...new Set(shownModels().flatMap((m) => Object.keys(regionMap(m)[regionFor(m, region)] || {})))]);
 
   // 予報時間 ft がその図に無いとき（刻みの粗い範囲）は、直前の予報時間、無ければ最小のものを使う
   const pickFt = (list, ft) => {
@@ -368,7 +375,7 @@
   // 初期値・地域・モデルを切り替えたあと、地域・図種・FTが存在しなければ近いものへ寄せる
   function keepValid() {
     const regs = regionsAvail();
-    if (!regs.includes(S.region)) S.region = regs[0];
+    if (!regs.includes(S.region)) S.region = regs.includes(REGION_ALIAS[S.region]) ? REGION_ALIAS[S.region] : regs[0];
     const charts = chartsAvail(S.region);
     if (!charts.includes(S.chart)) S.chart = charts[0];
     if (S.fig) validFig();
@@ -427,10 +434,12 @@
 
   // 比較モードの見出し: モデル名・初期値・予報時間（初期値が違う/刻みが合わない場合は分かるように）
   function capText(model, r) {
+    const mapped = regionFor(model, S.region);                 // 対応する別の地図を出しているときは明記する
+    const area = mapped === S.region ? "" : `（地図: ${esc(S.manifest.regions[mapped] || mapped)}）`;
     if (!r) return `<b>${esc(labelOf(model))}</b> ｜ 画像なし`;
     const d = parseInit(r.init);
     const note = r.init !== S.init ? "（別の初期値・予報時刻を合わせて表示）" : (r.exact ? "" : `（FT${r.ft}h＝直前の予報時間）`);
-    return `<b>${esc(labelOf(model))}</b> ｜ ${isAnal(model) ? "解析 開始" : "初期値"} ${fmt(d, 0, "UTC")} ＋${r.ft}h${note}`;
+    return `<b>${esc(labelOf(model))}</b>${area} ｜ ${isAnal(model) ? "解析 開始" : "初期値"} ${fmt(d, 0, "UTC")} ＋${r.ft}h${note}`;
   }
 
   function update() {
@@ -485,7 +494,7 @@
   function buildThumbs() {
     const box = $("thumbs");
     const regs = (cur() || {}).regions || {};
-    const charts = regs[S.region] || {};
+    const charts = regs[regionFor(S.model, S.region)] || {};
     const list = byChart(Object.keys(charts).filter((c) => charts[c].includes(S.ft)));
     // 図の構成（モデル・初期値・範囲・図種の並び）が同じなら、要素は作り直さず画像だけ差し替える
     const key = [S.model, S.init, S.region, list.join(",")].join("|");

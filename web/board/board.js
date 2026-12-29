@@ -31,7 +31,13 @@
   const S = { m: null, model: null, init: null, region: null, ft: 0, items: [], zTop: 1, seq: 0, active: null, timer: null };
   const els = {}; // id → {root, img, nodata, name, sel, wantUrl}
 
-  const imgUrl = (model, init, region, chart, ft) => `${OUT}${model}/${init}/${region}/${chart}_${String(ft).padStart(3, "0")}.png`;
+  // 範囲が少し違うだけの地図は、同じ地図として扱う（web/app.js と同じ）
+  const REGION_ALIAS = { japan: "japan3", japan3: "japan", okinawa: "okinawa3", okinawa3: "okinawa" };
+  const regionFor = (model, region) => {
+    const m = regionMap(model), alt = REGION_ALIAS[region];
+    return !m[region] && alt && m[alt] ? alt : region;
+  };
+  const imgUrl = (model, init, region, chart, ft) => `${OUT}${model}/${init}/${regionFor(model, region)}/${chart}_${String(ft).padStart(3, "0")}.png`;
   const parseInit = (s) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10)));
   const fmt = (d, off, tz) => {
     const t = new Date(d.getTime() + off * 3600e3);
@@ -44,7 +50,7 @@
   const modelInits = (model) => ((S.m.models[model] || {}).inits) || [];      // 新しい順
   // 現在の初期値での {region: {chart: [ft]}}。そのモデルに現在の初期値が無ければ、そのモデルの最新の初期値の内容で代用（どの図・範囲があるかの判定用）
   const regionMap = (model) => (entry(model, S.init) || modelInits(model)[0] || {}).regions || {};
-  const listAt = (model, init, region, chart) => ((((entry(model, init) || {}).regions) || {})[region] || {})[chart] || [];
+  const listAt = (model, init, region, chart) => ((((entry(model, init) || {}).regions) || {})[regionFor(model, region)] || {})[chart] || [];
   const allInits = () => [...new Set(modelKeys().flatMap((m) => S.m.models[m].inits.map((i) => i.init)))].sort().reverse();
   const rank = (arr, v) => { const i = arr.indexOf(v); return i < 0 ? 99 : i; };
   const regionsOf = () => [...new Set(modelKeys().flatMap((m) => Object.keys(regionMap(m))))]
@@ -54,7 +60,7 @@
   const getItem = (id) => S.items.find((i) => i.id === id);
   const effRegion = (it) => it.region || S.region;
   const effModel = (it) => it.model || S.model;
-  const has = (model, region, chart) => !!((regionMap(model)[region] || {})[chart]);
+  const has = (model, region, chart) => !!((regionMap(model)[regionFor(model, region)] || {})[chart]);
   // 予報時間 ft がその図に無いとき（刻みの粗い範囲）は、直前の予報時間、無ければ最小のものを使う
   const pickFt = (list, ft) => {
     if (list.includes(ft)) return ft;
@@ -273,7 +279,8 @@
     e.msel.value = it.model || "";
     // 全体と別のモデルの図は、見出しにモデル名（ECMWF/GFS）を出す（選択欄は幅が狭いと隠れるため）
     const mname = effModel(it) !== S.model && S.m.models[effModel(it)] ? " " + S.m.models[effModel(it)].label : "";
-    const base = (SHORT[it.chart] || it.chart) + mname;
+    const mapped = regionFor(effModel(it), effRegion(it));      // 対応する別の地図を出しているときは見出しに明記する
+    const base = (SHORT[it.chart] || it.chart) + mname + (mapped === effRegion(it) ? "" : ` <${RSHORT[mapped] || mapped}>`);
     const r = resolve(it);
     if (!r) {
       const any = modelInits(effModel(it)).some((x) => listAt(effModel(it), x.init, effRegion(it), it.chart).length);
@@ -382,8 +389,8 @@
   // 1枚の図を、まだ並んでいない別の表示範囲で複製する
   function addVariantFor(it) {
     if (!it) return;
-    const shown = new Set(visible().filter((i) => i.chart === it.chart).map(effRegion));
-    const next = regionsOf().find((r) => !shown.has(r) && has(effModel(it), r, it.chart));
+    const shown = new Set(visible().filter((i) => i.chart === it.chart).map((i) => regionFor(effModel(i), effRegion(i))));
+    const next = regionsOf().find((r) => regionFor(effModel(it), r) === r && !shown.has(r) && has(effModel(it), r, it.chart));
     if (!next) { toast("この図は、全ての表示範囲で既に並んでいます"); return; }
     const v = newItem(it.chart, { region: next, model: it.model, primary: false, x: it.x + 30, y: it.y + 30, w: it.w });
     S.items.push(v);
@@ -394,10 +401,10 @@
   function addAllVariants() {
     const it = getItem(S.active) || sortedVisible()[0];
     if (!it) { toast("先に図を選択（クリック）してください"); return; }
-    const shown = new Set(visible().filter((i) => i.chart === it.chart && effModel(i) === effModel(it)).map(effRegion));
+    const shown = new Set(visible().filter((i) => i.chart === it.chart && effModel(i) === effModel(it)).map((i) => regionFor(effModel(i), effRegion(i))));
     let n = 0;
     for (const r of regionsOf()) {
-      if (shown.has(r) || !has(effModel(it), r, it.chart)) continue;
+      if (regionFor(effModel(it), r) !== r || shown.has(r) || !has(effModel(it), r, it.chart)) continue;
       S.items.push(newItem(it.chart, { region: r, model: it.model, primary: false, w: it.w }));
       n++;
     }

@@ -264,6 +264,17 @@ def find_latest_complete(model: str, max_ft: int, interval: int, days_back: int 
     return None
 
 
+def is_complete(model: str, init: datetime, max_ft: int, interval: int) -> bool:
+    """指定の初期値が max_ft まで揃っているか。取り逃した初期値の確認用（GSM・MSMのみ対応）。"""
+    if model == "gsm":
+        import gsm_source
+        return gsm_source.remote_status(init, max_ft, 6, interval)["complete"]
+    if model == "msm":
+        import msm_source
+        return msm_source.remote_status(init, min(max_ft, max_step(model, init)), interval)["complete"]
+    raise ValueError(f"is_complete は {model} に対応していません")
+
+
 # ------------------------------------------------------------------ 索引 → バイト範囲
 def _ecmwf_rows(model, init, ft):
     r = _get([index_url(model, init, ft, b) for b in _bases(model)], timeout=60)

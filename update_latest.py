@@ -50,6 +50,7 @@ def parse_args():
     p.add_argument("--jobs", type=int, default=2, help="作図の並列数")
     p.add_argument("--dl-jobs", type=int, default=4, help="ダウンロードの並列数")
     p.add_argument("--days-back", type=int, default=3)
+    p.add_argument("--backfill-hours", type=int, default=24, help="GSM・MSMで、最新より前のこの時間内に取り逃した初期値があれば作る。0なら最新だけ")
     p.add_argument("--keep", type=int, default=0, help="各モデルで残す初期値の数。0(既定)なら削除しない")
     p.add_argument("--init-hours", type=int, nargs="+", default=None, help="対象にする初期時刻（UTC）。例: 0 6 12 18。既定はモデルごとの公開時刻（nwp_data.MODELS の publish_hours）")
     p.add_argument("--keep-days", type=float, default=0, help="初期値がこの日数より古い PNG と GSM の GRIB2 を削除する。0(既定)なら削除しない")
@@ -100,6 +101,30 @@ def is_built(model, init_s, max_ft, interval):  # interval はモデルごとの
 def is_kept(model, init_s):
     """past_gsm.py で手動取得した初期値（output/<モデル>/<初期値>/.keep がある）は、自動削除しない。"""
     return (OUTPUT_DIR / model / init_s / ".keep").exists()
+
+
+BACKFILL_MODELS = ("gsm", "msm")   # RISHは複数の初期値がまとめて届くことがある。公開用のモデルは容量の都合で対象外
+
+
+def missed_inits(model, latest, a, interval):
+    """latest より前 a.backfill_hours 時間以内で、配信が揃っているのに未作成の初期値（新しい順）。
+
+    返り値は (初期値の文字列, その初期値の最大予報時間) のリスト。
+    """
+    if model not in BACKFILL_MODELS or a.backfill_hours <= 0:
+        return []
+    hours = a.init_hours or nwp_data.MODELS[model].get("publish_hours")
+    out = []
+    for back in range(1, a.backfill_hours + 1):
+        init = latest - timedelta(hours=back)
+        if init.hour not in (hours or ()):
+            continue
+        init_s = f"{init:%Y%m%d%H}"
+        mf = min(a.max_ft, nwp_data.max_step(model, init)) if model == "msm" else a.max_ft
+        if is_built(model, init_s, mf, interval) or not nwp_data.is_complete(model, init, mf, interval):
+            continue
+        out.append((init_s, mf))
+    return out
 
 
 def prune(model, keep):
@@ -191,11 +216,15 @@ def main():
                 continue
             init_s = f"{init:%Y%m%d%H}"
             mf = min(a.max_ft, nwp_data.max_step(model, init)) if model == "msm" else a.max_ft  # MSMの18UTC等は39hまで
+            targets = []
             if not a.force and is_built(model, init_s, mf, iv):
                 log(f"{model}: {init_s} は作成済み")
-                continue
-            log(f"{model}: {init_s} を取得・作図します{' [dry-run]' if a.dry_run else ''}")
-            todo.append((model, init_s, iv, mf))
+            else:
+                targets.append((init_s, mf))
+            targets += missed_inits(model, init, a, iv)
+            for init_s, mf in targets:
+                log(f"{model}: {init_s} を取得・作図します{' [dry-run]' if a.dry_run else ''}")
+                todo.append((model, init_s, iv, mf))
         if todo and not a.dry_run:
             def cmd_for(model, init_s, iv, mf):
                 return [sys.executable, "-u", str(ROOT / "make_charts.py"), model, init_s,
@@ -206,8 +235,15 @@ def main():
                 for model, init_s, iv, mf in todo:
                     procs.append((model, wait_child(model, subprocess.Popen(cmd_for(model, init_s, iv, mf), cwd=ROOT))))
             else:
-                running = [(m, subprocess.Popen(cmd_for(m, i, v, f), cwd=ROOT)) for m, i, v, f in todo]  # モデルごとに別プロセスで並行
-                procs = [(m, wait_child(m, pr)) for m, pr in running]
+                # モデルごとに別プロセスで並行。同じモデルに複数の初期値があれば順に処理する（新しい順）
+                procs, rest = [], list(todo)
+                while rest:
+                    batch = {}
+                    for t in rest:
+                        batch.setdefault(t[0], t)
+                    rest = [t for t in rest if t not in batch.values()]
+                    running = [(m, subprocess.Popen(cmd_for(m, i, v, f), cwd=ROOT)) for m, i, v, f in batch.values()]
+                    procs += [(m, wait_child(m, pr)) for m, pr in running]
             for model, rc in procs:
                 log(f"{model}: make_charts 終了コード {rc}")
                 rc_all = rc_all or rc
