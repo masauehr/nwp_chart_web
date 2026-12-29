@@ -175,7 +175,8 @@ GitHub Pages の配信元は **gh-pages ブランチ**（画像と画面ファ�
 - **データ**（実測）: 日本域 0.125°×0.1°（約5km・481×505・120–150E / 22.4–47.6N）。初期値は**3時間毎**（00/03/…/21UTC）。**00/12UTC は FT0〜78h、それ以外は FT0〜39h**。等圧面は3時間毎・16面（1000〜100hPa。相対湿度は300hPa以下のみ）、地上は1時間毎（降水は直前1時間窓）。
 - **取得**: RISH からファイル全体（`Z__C_RJTD_{初期値}0000_MSM_GPV_Rjp_{L-pall|Lsurf}_FH{開始}-{終了}_grib2.bin`）。区間は一定でない（pall: 00-15/18-33/36-39/42-51/54-78、surf: 00-15/16-33/34-39/40-51/52-78）。1初期値で 00/12Z は約572MB、18Z は約292MB。`data/msm/` に**残す**（複数FTで共有）。
 - **格子の違い**: 等圧面は 0.25°×0.2°（253×241）、地上は 0.125°×0.1°（505×481）。点は整列（ちょうど2倍）なので、**等圧面を地上の格子へ線形補間でそろえて**から作図する（`msm_source._finish`）。新しい情報は増えない（地上の降水・風・気圧は元の細かさのまま）。
-- **作る図**: 地域は**日本域 `japan3`・南西域 `okinawa3` のみ**（`japan`/`okinawa`/`asia` は `exclude`。データ範囲が日本域だけのため）。FT間隔は3時間。図種は jet300・z500・t500・t700・t850・t925・ept850・flux950（950hPaあり）・tenki・surf の10種（jet100/jet200/t300 はアジア域のみなので作らない）。南西域は下端（22.4°N以南）が白く欠ける。
+- **作る図**: 地域は**日本域 `japan3`・南西域 `okinawa3` のみ**（`japan`/`okinawa`/`asia` は `exclude`。データ範囲が日本域だけのため）。FT間隔は3時間。図種は jet300・z500・t500・t700・t850・t925・ept850・flux950（950hPaあり）・tenki・surf の10種（jet100/jet200/t300 はアジア域のみなので作らない）。南西域は下端（22.4°N以南）と西端（120°E以西）が白く欠ける。
+- **表示範囲（2026-12-29）**: MSM だけ、日本域は中心(135,36)・幅3400km（北海道の北端まで入る）、南西域は中心(128,28.5)・幅22度（沖縄周辺に寄せた）。GSM の `japan3`/`okinawa3` は変えていない。`nwp_charts.REGIONS` の `per_model`（`region_def`）。設定ファイルで地域を入れ替えた場合は、その指定が全モデルに使われる。
 - **自動取得（launchd）**: 00/12/**18**UTC を自動取得・作図。雛形 `launchd/com.masahiro.nwp_chart_web_msm.plist`（**2026-12-01 登録済み**。再登録は `cp launchd/com.masahiro.nwp_chart_web_msm.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.masahiro.nwp_chart_web_msm.plist`）。1時間おきに `update_latest.py --models msm --init-hours 0 12 18 --keep-days 3 --jobs 4 --dl-jobs 6` を実行。18UTC は39hまでなので、`update_latest`／`msm_source.find_latest_complete` は**初期値ごとに FT 上限を丸める**（`nwp_data.max_step`）。03/06/09/15/21UTC は手動（画面の「過去分取得」）。
 - **取り逃した初期値の後追い（2026-12-29）**: RISH は複数の初期値がまとめて届くことがあり、「最新だけ作る」と間の初期値が飛ぶ（2026-12-28 12UTC が GSM・MSM で欠けた）。`update_latest.py` は GSM・MSM について、最新より前 24 時間以内（`--backfill-hours`、0で無効）の配信が揃った未作成の初期値も作る。画面から削除した初期値も、24時間以内なら作り直される。テスト `tests/test_backfill.py`。
 - **少し範囲の違う地図の扱い（2026-12-29）**: 日本周辺（`japan`）と日本域（`japan3`）、沖縄周辺（`okinawa`）と南西域（`okinawa3`）は同じ地図とみなす。モデルが選んだ地図を持たないときは対応する地図を出し、見出しに地図名を付ける（例: MSM と ECMWF の2モデル比較）。両方持つモデル（GSM）は選んだ地図をそのまま出す。範囲は少しずれる。通常版 `web/app.js`・画用紙版 `web/board/board.js` の `REGION_ALIAS`。
@@ -416,6 +417,7 @@ tenkizu_web（天気図・断面図・エマグラムのビューア）で作っ
 - **2026-12-11 公開分の取り込みを「差分取り込み」に変更した**（一時クローン方式から移行）: 差分の `fetch --depth 1` ＋ 手元に無い・内容が違う画像だけを書く（`publish.pull_many`）。変更がない状態の同期は書き込み0・2〜4秒。新しい初期値の分だけを書く。`.git` に取得分が溜まるので、`disk_care/trim_git.py` で定期的に整理する。
 - **2026-12-29 GSM・MSM の28日12UTCが欠けた不具合の修正**: RISH への到着が遅れ、12UTC と18UTC がほぼ同時に揃ったため、「最新だけ作る」`update_latest.py` が12UTC を飛ばしていた。GSM・MSM は直近24時間の未作成の初期値も作るようにした（`missed_inits`・`nwp_data.is_complete`・`--backfill-hours`。同じモデルの複数の初期値は順に処理）。欠けた分は `make_charts.py` で作り直した。テスト `tests/test_backfill.py`。
 - **2026-12-29 範囲が少し違う地図を同じ地図として扱う**（ユーザー提案）: MSM は `japan3`/`okinawa3` しか持たず、ECMWF などと並べられなかった。`japan`↔`japan3`、`okinawa`↔`okinawa3` を、モデルが片方を持たないときに読み替える（`web/app.js`・`web/board/board.js` の `regionFor`）。見出しに実際の地図名を出し、画用紙版の「広さ違い」は読み替えで同じ画像が重ならないようにした。通常版で ECMWF と MSM の並列表示を確認（画用紙版で MSM を並べる操作は未確認）。
+- **2026-12-29 MSM の表示範囲を変更**（ユーザー指示）: 日本域を日本周辺に寄せて北海道まで入れ、南西域を沖縄周辺に寄せた。MSM だけの上書き（`per_model`）。
 
 ## 特定地点の時間高度断面図（2026-12-14〜・常時作成）
 那覇など**特定地点の、横軸=予報有効時刻・縦軸=気圧の断面図**（主に**湿数**を見る）を、天気図の更新と一緒に**常時**作る。画面は通常版ヘッダーの「時間高度断面図」（`web/timeheight.html`。モデル・初期値・地点を選ぶ）。

@@ -72,11 +72,22 @@ REGIONS = {
     # GSM 日本域 0.125°（Rjp, 3時間毎）。データ範囲は 120-150E, 20-50N。**GSM（ローカル専用）だけ**が持つ地域
     "japan3": dict(label="日本域（0.125°・3時間毎）", kind="lcc", center=(134.0, 34.0), width_km=3100,
                    bbox=(120, 150, 20, 50), barb_n=20, coast="10m", zoom=1, src="rjp", models=("gsm", "msm"),
-                   label_zones=JAPAN_ZONES),
+                   label_zones=JAPAN_ZONES,
+                   # MSMだけ日本周辺に寄せ、北海道の北端まで入れる（GSMは上の定義のまま）
+                   per_model={"msm": dict(center=(135.0, 36.0), width_km=3400)}),
     "okinawa3": dict(label="南西域（0.125°・3時間毎）", kind="pc", center=(133.0, 30.0), width_deg=26.0,
                      bbox=(120, 150, 20, 50), barb_n=16, coast="10m", zoom=1, src="rjp", models=("gsm", "msm"),
-                     label_zones=("east_china_sea",)),
+                     label_zones=("east_china_sea",),
+                     # MSMだけ沖縄周辺に寄せる（データの無い西端・南端は白くなる）
+                     per_model={"msm": dict(center=(128.0, 28.5), width_deg=22.0)}),
 }
+
+
+def region_def(region, model_key=""):
+    """地域の定義を返す。モデル専用の上書き（per_model）があれば重ねる。"""
+    r = REGIONS[region]
+    over = r.get("per_model", {}).get(model_key)
+    return {**r, **over} if over else r
 
 
 # ---------------------------------------------------------------- 地域の設定ファイル（任意）
@@ -114,6 +125,7 @@ def apply_region_config(cfg, regions=None, zones=None):
             raise ValueError(f"regions.{key} に使えない項目があります: {' '.join(sorted(bad))}")
         r = dict(regions[key])
         r.update(over)
+        r.pop("per_model", None)   # 設定ファイルで入れ替えた地域は、全モデルでその指定を使う
         for k in ("center",):
             if k in over:
                 c = over[k]
@@ -173,9 +185,9 @@ def regions_for(model):
             if ("models" not in v or model in v["models"]) and model not in v.get("exclude", ())]
 
 
-def make_projection(region):
+def make_projection(region, model_key=""):
     """地域の投影と、地図が画像いっぱいに収まる表示範囲（投影座標）を返す。"""
-    r = REGIONS[region]
+    r = region_def(region, model_key)
     lon0, lat0 = r["center"]
     if r["kind"] == "lcc":
         proj = ccrs.LambertConformal(central_longitude=lon0, central_latitude=lat0,
@@ -801,9 +813,9 @@ def _caption(fig, parts, y, fw=None, fh=None):
         x += bb.width / (fw * DPI) + 8 / (fw * DPI)
 
 
-def render_chart(chart, region, F, init, ft, outpath, model="", quantize=True):
+def render_chart(chart, region, F, init, ft, outpath, model="", quantize=True, model_key=""):
     """1枚描画して outpath に保存する。init は UTC の datetime。"""
-    proj, extent = make_projection(region)
+    proj, extent = make_projection(region, model_key)
     V = View(F, region)
     fig = plt.figure(figsize=(FIG_W, FIG_H), dpi=DPI)
     ax = fig.add_axes(MAP_RECT, projection=proj)

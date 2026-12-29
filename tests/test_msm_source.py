@@ -92,6 +92,10 @@ class TestRegrid(unittest.TestCase):
 class TestRegionsAndPast(unittest.TestCase):
     def test_MSMの地域は日本域のみ(self):
         self.assertEqual(nwp_charts.regions_for("msm"), ["japan3", "okinawa3"])
+        # 表示範囲はMSMだけ別（GSMは元のまま）
+        for region in ("japan3", "okinawa3"):
+            self.assertNotEqual(nwp_charts.make_projection(region, "msm")[1],
+                                nwp_charts.make_projection(region, "gsm")[1])
         self.assertTrue(nwp_data.MODELS["msm"]["local_only"])
         self.assertEqual(nwp_data.default_interval("msm"), 3)
 

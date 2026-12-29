@@ -141,7 +141,7 @@ def _render_ft(args):
                 continue  # このモデルに無い気圧面（ECMWF/AIFS/GSM全球の950hPa）はスキップ
             try:
                 nwp_charts.render_chart(chart, region, F, init, ft, out / f"{chart}_{ft:03d}.png",
-                                        model=nwp_data.MODELS[model]["label"])
+                                        model=nwp_data.MODELS[model]["label"], model_key=model)
                 n += 1
             except Exception as e:  # 1枚の失敗で全体を止めない
                 print(f"  失敗: {model} {init_s} FT{ft} {region}/{chart}: {e!r}", flush=True)
